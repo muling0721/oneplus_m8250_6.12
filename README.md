@@ -39,8 +39,8 @@ tree.
 
 ## Notes
 
-- Patches not ported yet to 6.12: SoundWire port override (0006), FastRPC
-  client-id revert (0012), DRM HDMI audio hw_params (0014), MHI SDX55M modem
+- Patches not ported yet to 6.12: SoundWire port override (0006), LPASS macro regcache defaults (0008), FastRPC
+  client-id revert (0012), DRM HDMI audio hw_params (0014), DPU upper-LMS preference (0013), MHI SDX55M modem
   profile (0017), PCIe2 MSI IOMMU map (0018). These affect audio/modem/PCIe
   features after basic boot.
 - Tested on hardware: **no** (first automated build pending).
