@@ -1,0 +1,50 @@
+name: Build OnePlus 9R mainline 6.12 kernel
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      kernel_version:
+        description: 'Linux 6.12.x version'
+        default: '6.12.123'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld llvm flex bison bc libssl-dev libelf-dev xz-utils curl ca-certificates
+
+      - name: Build kernel
+        env:
+          KERNEL_VERSION: ${{ github.event.inputs.kernel_version || '6.12.123' }}
+        run: ./scripts/build.sh
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: oneplus9r-mainline-${{ github.event.inputs.kernel_version || '6.12.123' }}
+          path: out/
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/Image.gz
+            out/sm8250-oneplus-lemonades.dtb
+            out/kernel.config

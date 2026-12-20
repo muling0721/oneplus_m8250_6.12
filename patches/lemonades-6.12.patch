@@ -1,0 +1,6354 @@
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+--- a/arch/arm64/boot/dts/qcom/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/arch/arm64/boot/dts/qcom/Makefile	2026-12-20 13:16:49.476738127 +0800
+@@ -245,6 +245,7 @@
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8150-sony-xperia-kumano-griffin.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-hdk.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-mtp.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-oneplus-lemonades.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-sony-xperia-edo-pdx203.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-sony-xperia-edo-pdx206.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8250-xiaomi-elish-boe.dtb
+diff --git a/arch/arm64/boot/dts/qcom/sm8250.dtsi b/arch/arm64/boot/dts/qcom/sm8250.dtsi
+--- a/arch/arm64/boot/dts/qcom/sm8250.dtsi	2026-12-19 20:46:09.000000000 +0800
++++ b/arch/arm64/boot/dts/qcom/sm8250.dtsi	2026-12-20 13:16:38.049687713 +0800
+@@ -862,6 +862,14 @@
+ 			reg = <0x0 0x8bf00000 0x0 0x4600000>;
+ 			no-map;
+ 		};
++
++		fastrpc_mem: fastrpc {
++			compatible = "shared-dma-pool";
++			alloc-ranges = <0x0 0x80000000 0x0 0x78000000>;
++			alignment = <0x0 0x400000>;
++			size = <0x0 0x800000>;
++			reusable;
++		};
+ 	};
+ 
+ 	smem {
+@@ -3115,6 +3123,7 @@
+ 					qcom,glink-channels = "fastrpcglink-apps-dsp";
+ 					label = "sdsp";
+ 					qcom,non-secure-domain;
++					memory-region = <&fastrpc_mem>;
+ 					#address-cells = <1>;
+ 					#size-cells = <0>;
+ 
+@@ -3817,6 +3826,7 @@
+ 					qcom,glink-channels = "fastrpcglink-apps-dsp";
+ 					label = "cdsp";
+ 					qcom,non-secure-domain;
++					memory-region = <&fastrpc_mem>;
+ 					#address-cells = <1>;
+ 					#size-cells = <0>;
+ 
+@@ -4210,6 +4220,7 @@
+ 				reg = <0 0x0a600000 0 0xcd00>;
+ 				interrupts = <GIC_SPI 133 IRQ_TYPE_LEVEL_HIGH>;
+ 				iommus = <&apps_smmu 0x0 0x0>;
++				num-hc-interrupters = /bits/ 16 <3>;
+ 				snps,dis_u2_susphy_quirk;
+ 				snps,dis_enblslpm_quirk;
+ 				phys = <&usb_1_hsphy>, <&usb_1_qmpphy QMP_USB43DP_USB3_PHY>;
+@@ -6034,6 +6045,13 @@
+ 							compatible = "qcom,q6afe-clocks";
+ 							#clock-cells = <2>;
+ 						};
++
++						q6usbdai: usbd {
++							compatible = "qcom,q6usb";
++							iommus = <&apps_smmu 0x180f 0x0>;
++							#sound-dai-cells = <1>;
++							qcom,usb-audio-intr-idx = /bits/ 16 <2>;
++						};
+ 					};
+ 
+ 					q6asm: service@7 {
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi	1970-01-01 07:30:00.000000000 +0730
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-common.dtsi	2026-12-20 13:16:37.918687136 +0800
+@@ -0,0 +1,1481 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * Copyright (c) 2026, The Linux Foundation.
++ */
++
++/dts-v1/;
++
++#include <dt-bindings/arm/qcom,ids.h>
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/media/video-interfaces.h>
++#include <dt-bindings/phy/phy.h>
++#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/sound/qcom,q6asm.h>
++#include <dt-bindings/sound/qcom,q6dsp-lpass-ports.h>
++#include <dt-bindings/usb/pd.h>
++#include "sm8250.dtsi"
++#include "pm8150.dtsi"
++#include "pm8150b.dtsi"
++#include "pm8150l.dtsi"
++
++/*
++ * Delete following upstream (sm8250.dtsi) reserved
++ * memory mappings which are different on this device.
++ */
++/delete-node/ &removed_mem;
++/delete-node/ &camera_mem;
++/delete-node/ &wlan_mem;
++/delete-node/ &ipa_fw_mem;
++/delete-node/ &ipa_gsi_mem;
++/delete-node/ &gpu_mem;
++/delete-node/ &npu_mem;
++/delete-node/ &video_mem;
++/delete-node/ &cvp_mem;
++/delete-node/ &cdsp_mem;
++/delete-node/ &slpi_mem;
++/delete-node/ &adsp_mem;
++/delete-node/ &spss_mem;
++/delete-node/ &cdsp_secure_heap;
++
++/ {
++	chassis-type = "handset";
++	qcom,msm-id = <QCOM_ID_SM8250 0x10000>,
++		      <QCOM_ID_SM8250 0x20001>;
++	qcom,board-id = <QCOM_BOARD_ID_MTP 0x0>,
++			<0x0 0x0>;
++
++	aliases {
++		serial0 = &uart12;
++		serial1 = &uart6;
++	};
++
++	battery: battery {
++		compatible = "simple-battery";
++	};
++
++	chosen {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		stdout-path = "serial0:115200n8";
++
++		framebuffer: framebuffer-0 {
++			compatible = "simple-framebuffer";
++			memory-region = <&framebuffer_mem>;
++			format = "a8r8g8b8";
++			clocks = <&dispcc DISP_CC_MDSS_AHB_CLK>,
++				 <&gcc GCC_DISP_HF_AXI_CLK>,
++				 <&gcc GCC_DISP_SF_AXI_CLK>,
++				 <&dispcc DISP_CC_MDSS_VSYNC_CLK>,
++				 <&dispcc DISP_CC_MDSS_MDP_CLK>,
++				 <&dispcc DISP_CC_MDSS_BYTE0_CLK>,
++				 <&dispcc DISP_CC_MDSS_BYTE0_INTF_CLK>,
++				 <&dispcc DISP_CC_MDSS_PCLK0_CLK>,
++				 <&dispcc DISP_CC_MDSS_ESC0_CLK>;
++			power-domains = <&dispcc MDSS_GDSC>;
++		};
++	};
++
++	gpio_keys: gpio-keys {
++		compatible = "gpio-keys";
++		label = "Volume keys";
++		autorepeat;
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&volume_up_gpio &volume_down_gpio>;
++
++		vol-up {
++			label = "Volume Up";
++			gpios = <&pm8150_gpios 6 GPIO_ACTIVE_LOW>;
++			linux,code = <KEY_VOLUMEUP>;
++			debounce-interval = <15>;
++			linux,can-disable;
++			wakeup-source;
++		};
++
++		vol-down {
++			label = "Volume Down";
++			linux,code = <KEY_VOLUMEDOWN>;
++			gpios = <&pm8150_gpios 7 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++			linux,can-disable;
++			wakeup-source;
++		};
++	};
++
++	qca6390_pmu: qca6390-pmu {
++		compatible = "qcom,qca6390-pmu";
++		pinctrl-0 = <&bt_en_default>, <&wlan_en_default>;
++		pinctrl-1 = <&bt_en_suspend>, <&wlan_en_suspend>;
++		pinctrl-names = "default", "sleep";
++		vddaon-supply = <&vreg_s6a_0p95>;
++		vddpmu-supply = <&vreg_s2f_0p95>;
++		vddrfa0p95-supply = <&vreg_s2f_0p95>;
++		vddrfa1p3-supply = <&vreg_s8c_1p3>;
++		vddrfa1p9-supply = <&vreg_s5a_1p9>;
++		vddpcie1p3-supply = <&vreg_s8c_1p3>;
++		vddpcie1p9-supply = <&vreg_s5a_1p9>;
++		vddio-supply = <&vreg_s4a_1p8>;
++		wlan-enable-gpios = <&tlmm 20 GPIO_ACTIVE_HIGH>;
++		bt-enable-gpios = <&tlmm 21 GPIO_ACTIVE_HIGH>;
++
++		regulators {
++			vreg_pmu_rfa_cmn: ldo0 {
++				regulator-name = "vreg_pmu_rfa_cmn";
++			};
++
++			vreg_pmu_aon_0p59: ldo1 {
++				regulator-name = "vreg_pmu_aon_0p59";
++			};
++
++			vreg_pmu_wlcx_0p8: ldo2 {
++				regulator-name = "vreg_pmu_wlcx_0p8";
++			};
++
++			vreg_pmu_wlmx_0p85: ldo3 {
++				regulator-name = "vreg_pmu_wlmx_0p85";
++			};
++
++			vreg_pmu_btcmx_0p85: ldo4 {
++				regulator-name = "vreg_pmu_btcmx_0p85";
++			};
++
++			vreg_pmu_rfa_0p8: ldo5 {
++				regulator-name = "vreg_pmu_rfa_0p8";
++			};
++
++			vreg_pmu_rfa_1p2: ldo6 {
++				regulator-name = "vreg_pmu_rfa_1p2";
++			};
++
++			vreg_pmu_rfa_1p7: ldo7 {
++				regulator-name = "vreg_pmu_rfa_1p7";
++			};
++
++			vreg_pmu_pcie_0p9: ldo8 {
++				regulator-name = "vreg_pmu_pcie_0p9";
++			};
++
++			vreg_pmu_pcie_1p8: ldo9 {
++				regulator-name = "vreg_pmu_pcie_1p8";
++			};
++		};
++	};
++
++	reserved-memory {
++		removed_mem: memory@80b00000 {
++			reg = <0x0 0x80b00000 0x0 0xcd00000>;
++			no-map;
++		};
++
++		camera_mem: memory@8dc00000 {
++			reg = <0x0 0x8dc00000 0x0 0x500000>;
++			no-map;
++		};
++
++		wlan_mem: memory@8e100000 {
++			reg = <0x0 0x8e100000 0x0 0x100000>;
++			no-map;
++		};
++
++		ipa_fw_mem: memory@8e200000 {
++			reg = <0x0 0x8e200000 0x0 0x10000>;
++			no-map;
++		};
++
++		ipa_gsi_mem: memory@8e210000 {
++			reg = <0x0 0x8e210000 0x0 0xa000>;
++			no-map;
++		};
++
++		gpu_mem: memory@8e21a000 {
++			reg = <0x0 0x8e21a000 0x0 0x2000>;
++			no-map;
++		};
++
++		npu_mem: memory@8e300000 {
++			reg = <0x0 0x8e300000 0x0 0x500000>;
++			no-map;
++		};
++
++		video_mem: memory@8e800000 {
++			reg = <0x0 0x8e800000 0x0 0x500000>;
++			no-map;
++		};
++
++		cvp_mem: memory@8ed00000 {
++			reg = <0x0 0x8ed00000 0x0 0x500000>;
++			no-map;
++		};
++
++		cdsp_mem: memory@8f200000 {
++			reg = <0x0 0x8f200000 0x0 0x1400000>;
++			no-map;
++		};
++
++		slpi_mem: memory@90600000 {
++			reg = <0x0 0x90600000 0x0 0x1500000>;
++			no-map;
++		};
++
++		adsp_mem: memory@91b00000 {
++			reg = <0x0 0x91b00000 0x0 0x2500000>;
++			no-map;
++		};
++
++		spss_mem: memory@94000000 {
++			reg = <0x0 0x94000000 0x0 0x100000>;
++			no-map;
++		};
++
++		cdsp_secure_heap: memory@94100000 {
++			reg = <0x0 0x94100000 0x0 0x4600000>;
++			no-map;
++		};
++
++		framebuffer_mem: memory@9c000000 {
++			reg = <0 0x9c000000 0 0x2300000>;
++			no-map;
++		};
++
++		ramoops: ramoops@b0000000 {
++			compatible = "ramoops";
++			reg = <0x0 0xb0000000 0x0 0x400000>;
++			record-size = <0x40000>;
++			console-size = <0x40000>;
++			ftrace-size =  <0x40000>;
++			pmsg-size = <0x200000>;
++			ecc-size = <0x0>;
++		};
++	};
++
++	vph_pwr: vph-pwr-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "vph_pwr";
++		regulator-min-microvolt = <3700000>;
++		regulator-max-microvolt = <3700000>;
++		regulator-always-on;
++	};
++
++	vreg_s4a_1p8: vreg-s4a-1p8 {
++		compatible = "regulator-fixed";
++		regulator-name = "vreg_s4a_1p8";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		regulator-allow-set-load;
++		regulator-always-on;
++	};
++
++	vreg_s6c_0p88: smpc6-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "vreg_s6c_0p88";
++		regulator-min-microvolt = <880000>;
++		regulator-max-microvolt = <880000>;
++		regulator-always-on;
++		vin-supply = <&vph_pwr>;
++	};
++
++	wcd938x: audio-codec {
++		compatible = "qcom,wcd9385-codec";
++
++		pinctrl-0 = <&wcd_default>;
++		pinctrl-names = "default";
++
++		qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000 500000 500000 500000 500000>;
++		qcom,mbhc-headset-vthreshold-microvolt = <2600000>;
++		qcom,mbhc-headphone-vthreshold-microvolt = <75000>;
++		qcom,micbias1-microvolt = <1800000>;
++		qcom,micbias2-microvolt = <2700000>;
++		qcom,micbias3-microvolt = <1800000>;
++		qcom,micbias4-microvolt = <1800000>;
++		qcom,rx-device = <&wcd_rx>;
++		qcom,tx-device = <&wcd_tx>;
++
++		reset-gpios = <&tlmm 32 GPIO_ACTIVE_LOW>;
++
++		vdd-buck-supply = <&vreg_s4a_1p8>;
++		vdd-rxtx-supply = <&vreg_s4a_1p8>;
++		vdd-io-supply = <&vreg_s4a_1p8>;
++		vdd-mic-bias-supply = <&vreg_bob>;
++
++		#sound-dai-cells = <1>;
++	};
++};
++
++&apps_rsc {
++	regulators-0 {
++		compatible = "qcom,pm8150-rpmh-regulators";
++		qcom,pmic-id = "a";
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++		vdd-s6-supply = <&vph_pwr>;
++		vdd-s7-supply = <&vph_pwr>;
++		vdd-s8-supply = <&vph_pwr>;
++		vdd-s9-supply = <&vph_pwr>;
++		vdd-s10-supply = <&vph_pwr>;
++		vdd-l2-l10-supply = <&vreg_bob>;
++		vdd-l3-l4-l5-l18-supply = <&vreg_s6a_0p95>;
++		vdd-l6-l9-supply = <&vreg_s8c_1p3>;
++		vdd-l7-l12-l14-l15-supply = <&vreg_s5a_1p9>;
++		vdd-l13-l16-l17-supply = <&vreg_bob>;
++
++		vreg_s5a_1p9: smps5 {
++			regulator-name = "vreg_s5a_1p9";
++			regulator-min-microvolt = <1904000>;
++			regulator-max-microvolt = <2000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s6a_0p95: smps6 {
++			regulator-name = "vreg_s6a_0p95";
++			regulator-min-microvolt = <920000>;
++			regulator-max-microvolt = <1128000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2a_3p1: ldo2 {
++			regulator-name = "vreg_l2a_3p1";
++			regulator-min-microvolt = <3072000>;
++			regulator-max-microvolt = <3072000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3a_0p9: ldo3 {
++			regulator-name = "vreg_l3a_0p9";
++			regulator-min-microvolt = <928000>;
++			regulator-max-microvolt = <932000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5a_0p88: ldo5 {
++			regulator-name = "vreg_l5a_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <880000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6a_1p2: ldo6 {
++			regulator-name = "vreg_l6a_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-allow-set-load;
++			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
++						   RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7a_1p8: ldo7 {
++			regulator-name = "vreg_l7a_1p8";
++			regulator-min-microvolt = <1704000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_LPM>;
++		};
++
++		vreg_l9a_1p2: ldo9 {
++			regulator-name = "vreg_l9a_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l10a_1p8: ldo10 {
++			regulator-name = "vreg_l10a_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l12a_1p8: ldo12 {
++			regulator-name = "vreg_l12a_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l13a_ts_3p0: ldo13 {
++			regulator-name = "vreg_l13a_ts_3p0";
++			regulator-min-microvolt = <3008000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l14a_1p8: ldo14 {
++			regulator-name = "vreg_l14a_1p8";
++			regulator-min-microvolt = <1650000>;
++			regulator-max-microvolt = <1880000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l15a_1p8: ldo15 {
++			regulator-name = "vreg_l15a_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l16a_2p7: ldo16 {
++			regulator-name = "vreg_l16a_2p7";
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l17a_3p0: ldo17 {
++			regulator-name = "vreg_l17a_3p0";
++			regulator-min-microvolt = <2856000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-allow-set-load;
++			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
++						   RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l18a_0p92: ldo18 {
++			regulator-name = "vreg_l18a_0p92";
++			regulator-min-microvolt = <800000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-1 {
++		compatible = "qcom,pm8150l-rpmh-regulators";
++		qcom,pmic-id = "c";
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++		vdd-s6-supply = <&vph_pwr>;
++		vdd-s7-supply = <&vph_pwr>;
++		vdd-s8-supply = <&vph_pwr>;
++		vdd-l1-l8-supply = <&vreg_s4a_1p8>;
++		vdd-l2-l3-supply = <&vreg_s8c_1p3>;
++		vdd-l4-l5-l6-supply = <&vreg_bob>;
++		vdd-l7-l11-supply = <&vreg_bob>;
++		vdd-l9-l10-supply = <&vreg_bob>;
++		vdd-bob-supply = <&vph_pwr>;
++
++		vreg_s8c_1p3: smps8 {
++			regulator-name = "vreg_s8c_1p3";
++			regulator-min-microvolt = <1352000>;
++			regulator-max-microvolt = <1352000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_bob: bob {
++			regulator-name = "vreg_bob";
++			regulator-min-microvolt = <3008000>;
++			regulator-max-microvolt = <4000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
++		};
++
++		vreg_l1c_1p8: ldo1 {
++			regulator-name = "vreg_l1c_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2c_1p2: ldo2 {
++			regulator-name = "vreg_l2c_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3c_0p8: ldo3 {
++			regulator-name = "vreg_l3c_0p8";
++			regulator-min-microvolt = <800000>;
++			regulator-max-microvolt = <800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4c_1p7: ldo4 {
++			regulator-name = "vreg_l4c_1p7";
++			regulator-min-microvolt = <1704000>;
++			regulator-max-microvolt = <2928000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5c_1p8: ldo5 {
++			regulator-name = "vreg_l5c_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2928000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6c_2p96: ldo6 {
++			regulator-name = "vreg_l6c_2p96";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7c_cam_vcm0_2p85: ldo7 {
++			regulator-name = "vreg_l7c_cam_vcm0_2p85";
++			regulator-min-microvolt = <2856000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l8c_1p8: ldo8 {
++			regulator-name = "vreg_l8c_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l9c_2p96: ldo9 {
++			regulator-name = "vreg_l9c_2p96";
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <2960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l10c_3p0: ldo10 {
++			regulator-name = "vreg_l10c_3p0";
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l11c_3p0: ldo11 {
++			regulator-name = "vreg_l11c_3p0";
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3304000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_LPM>;
++		};
++	};
++
++	vreg_f: regulators-2 {
++		compatible = "qcom,pm8009-1-rpmh-regulators";
++		qcom,pmic-id = "f";
++
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-l2-supply = <&vreg_s8c_1p3>;
++		vdd-l5-l6-supply = <&vreg_bob>;
++		vdd-l7-supply = <&vreg_s4a_1p8>;
++
++		vreg_s2f_0p95: smps2 {
++			regulator-name = "vreg_s2f_0p95";
++			regulator-min-microvolt = <900000>;
++			regulator-max-microvolt = <952000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
++		};
++
++		vreg_l1f_1p1: ldo1 {
++			regulator-name = "vreg_l1f_1p1";
++			regulator-min-microvolt = <1104000>;
++			regulator-max-microvolt = <1104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2f_1p2: ldo2 {
++			regulator-name = "vreg_l2f_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3f_1p05: ldo3 {
++			regulator-name = "vreg_l3f_1p05";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4f_1p05: ldo4 {
++			regulator-name = "vreg_l4f_1p05";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5f_2p8: ldo5 {
++			regulator-name = "vreg_l5f_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6f_2p8: ldo6 {
++			regulator-name = "vreg_l6f_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7f_1p8: ldo7 {
++			regulator-name = "vreg_l7f_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++};
++
++&gmu {
++	status = "okay";
++};
++
++&gpi_dma0 {
++	status = "okay";
++};
++
++&gpi_dma1 {
++	status = "okay";
++};
++
++&gpi_dma2 {
++	status = "okay";
++};
++
++&gpu {
++	status = "okay";
++};
++
++&i2c1 {
++	status = "okay";
++
++	nfc@28 {
++		compatible = "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++		interrupts-extended = <&tlmm 111 IRQ_TYPE_LEVEL_HIGH>;
++		enable-gpios = <&tlmm 83 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 110 GPIO_ACTIVE_HIGH>;
++	};
++};
++
++&i2c11 {
++	status = "okay";
++
++	haptics@5a {
++		compatible = "awinic,aw8697";
++		reg = <0x5a>;
++		interrupts-extended = <&tlmm 118 IRQ_TYPE_EDGE_FALLING>;
++		reset-gpios = <&tlmm 72 GPIO_ACTIVE_HIGH>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&aw_irq_gpio_default>;
++		awinic,f0-preset = <1700>;
++		awinic,f0-coefficient = <260>;
++		awinic,f0-calibration-percent = <7>;
++		awinic,drive-level = <105>;
++		awinic,f0-detection-play-time = <5>;
++		awinic,f0-detection-wait-time = <3>;
++		awinic,f0-detection-repeat = <2>;
++		awinic,f0-detection-trace = <15>;
++		awinic,boost-debug = /bits/ 8 <0x30 0xeb 0xd4>;
++		awinic,tset = /bits/ 8 <0x12>;
++		awinic,r-spare = /bits/ 8 <0x68>;
++		awinic,bemf-upper-threshold = <4104>;
++		awinic,bemf-lower-threshold = <1016>;
++	};
++};
++
++&i2c15 {
++	status = "okay";
++
++	fsa4480: typec-mux@42 {
++		compatible = "fcs,fsa4480";
++		reg = <0x42>;
++		vcc-supply = <&vreg_bob>;
++		mode-switch;
++		orientation-switch;
++		svid = /bits/ 16 <0xff01>;
++
++		port {
++			fsa4480_sbu_mux: endpoint {
++				remote-endpoint = <&pm8150b_typec_sbu_out>;
++			};
++		};
++	};
++
++	top_spkr: tfa9874@34 {
++		compatible = "nxp,tfa9874";
++		reg = <0x34>;
++		reset-gpios = <&tlmm 91 GPIO_ACTIVE_HIGH>;
++		vddd-supply = <&vreg_s4a_1p8>;
++		sound-channel = <0>;
++		sound-name-prefix = "Top Speaker";
++		#sound-dai-cells = <0>;
++	};
++
++	bottom_spkr: tfa9874@35 {
++		compatible = "nxp,tfa9874";
++		reg = <0x35>;
++		reset-gpios = <&tlmm 99 GPIO_ACTIVE_HIGH>;
++		vddd-supply = <&vreg_s4a_1p8>;
++		sound-channel = <1>;
++		sound-name-prefix = "Bottom Speaker";
++		#sound-dai-cells = <0>;
++	};
++};
++
++&lpass_tlmm {
++	dmic23_active: dmic23-active-state {
++		clk-pins {
++			pins = "gpio8";
++			function = "dmic2_clk";
++			drive-strength = <8>;
++			output-high;
++		};
++
++		data-pins {
++			pins = "gpio9";
++			function = "dmic2_data";
++			drive-strength = <8>;
++			input-enable;
++		};
++	};
++
++	dmic23_sleep: dmic23-sleep-state {
++		clk-pins {
++			pins = "gpio8";
++			function = "dmic2_clk";
++			drive-strength = <2>;
++			bias-disable;
++			output-low;
++		};
++
++		data-pins {
++			pins = "gpio9";
++			function = "dmic2_data";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++	};
++};
++
++&mdss {
++	status = "okay";
++};
++
++&mdss_dp {
++	status = "okay";
++};
++
++&mdss_dp_out {
++	data-lanes = <0 1>;
++	remote-endpoint = <&usb_1_qmpphy_dp_in>;
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&vreg_l9a_1p2>;
++
++	status = "okay";
++
++	display_panel: panel@0 {
++		reg = <0>;
++		reset-gpios = <&tlmm 75 GPIO_ACTIVE_LOW>;
++		vddio-supply = <&vreg_l14a_1p8>;
++		vdd-supply = <&vreg_l11c_3p0>;
++		pinctrl-0 = <&panel_reset_default &panel_vout_default &panel_vsync>;
++		pinctrl-1 = <&panel_reset_suspend &panel_vout_suspend &panel_vsync>;
++		pinctrl-names = "default", "sleep";
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	data-lanes = <0 1 2 3>;
++	remote-endpoint = <&panel_in>;
++};
++
++&mdss_dsi0_phy {
++	vdds-supply = <&vreg_l5a_0p88>;
++
++	status = "okay";
++};
++
++&pcie0 {
++	vdda-supply = <&vreg_l9a_1p2>;
++	vddpe-3v3-supply = <&vreg_l11c_3p0>;
++
++	status = "okay";
++};
++
++&pcie0_phy {
++	vdda-phy-supply = <&vreg_l5a_0p88>;
++	vdda-pll-supply = <&vreg_l9a_1p2>;
++
++	status = "okay";
++};
++
++&pcieport0 {
++	wlan0: wifi@0 {
++		compatible = "pci17cb,1101";
++		reg = <0x10000 0x0 0x0 0x0 0x0>;
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddwlcx-supply = <&vreg_pmu_wlcx_0p8>;
++		vddwlmx-supply = <&vreg_pmu_wlmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p7-supply = <&vreg_pmu_rfa_1p7>;
++		vddpcie0p9-supply = <&vreg_pmu_pcie_0p9>;
++		vddpcie1p8-supply = <&vreg_pmu_pcie_1p8>;
++	};
++};
++
++&pcie2 {
++	vdda-supply = <&vreg_l9a_1p2>;
++	vddpe-3v3-supply = <&vreg_l11c_3p0>;
++
++	status = "okay";
++};
++
++&pcie2_phy {
++	vdda-phy-supply = <&vreg_l5a_0p88>;
++	vdda-pll-supply = <&vreg_l9a_1p2>;
++
++	status = "okay";
++};
++
++&pm8150_gpios {
++	volume_up_gpio: volume-up-default-state {
++		pins = "gpio6";
++		function = "normal";
++		power-source = <1>;
++		input-enable;
++		bias-pull-up;
++	};
++
++	volume_down_gpio: volume-down-default-state {
++		pins = "gpio7";
++		function = "normal";
++		power-source = <1>;
++		input-enable;
++		bias-pull-up;
++	};
++};
++
++&pm8150b_typec {
++	vdd-pdphy-supply = <&vreg_l2a_3p1>;
++
++	status = "okay";
++
++	connector {
++		compatible = "usb-c-connector";
++		op-sink-microwatt = <18000000>;
++		power-role = "dual";
++		data-role = "dual";
++		try-power-role = "sink";
++		self-powered;
++		source-pdos = <PDO_FIXED(5000, 3000,
++			       PDO_FIXED_DUAL_ROLE |
++			       PDO_FIXED_USB_COMM |
++			       PDO_FIXED_DATA_SWAP)>;
++		sink-pdos = <PDO_FIXED(5000, 3000,
++			     PDO_FIXED_DUAL_ROLE |
++			     PDO_FIXED_USB_COMM |
++			     PDO_FIXED_DATA_SWAP)>,
++			    <PDO_FIXED(9000, 3000, 0)>;
++
++		altmodes {
++			displayport {
++				svid = /bits/ 16 <0xff01>;
++				vdo = <0x00001c46>;
++			};
++		};
++
++		ports {
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			port@0 {
++				reg = <0>;
++
++				pm8150b_hs_in: endpoint {
++					remote-endpoint = <&usb_1_dwc3_hs_out>;
++				};
++			};
++
++			port@1 {
++				reg = <1>;
++
++				pm8150b_ss_in: endpoint {
++					data-lanes = <0 1 2 3>;
++					remote-endpoint = <&usb_1_qmpphy_out>;
++				};
++			};
++
++			port@2 {
++				reg = <2>;
++
++				pm8150b_typec_sbu_out: endpoint {
++					remote-endpoint = <&fsa4480_sbu_mux>;
++				};
++			};
++		};
++	};
++};
++
++&pm8150b_vbus {
++	regulator-min-microamp = <500000>;
++	regulator-max-microamp = <3000000>;
++
++	status = "okay";
++};
++
++&pm8150l_flash {
++	status = "okay";
++
++	led-0 {
++		function = LED_FUNCTION_FLASH;
++		color = <LED_COLOR_ID_WHITE>;
++		led-sources = <1>;
++		led-max-microamp = <300000>;
++		flash-max-microamp = <1000000>;
++		flash-max-timeout-us = <1280000>;
++	};
++};
++
++&pon {
++	mode-bootloader = <0x2>;
++	mode-recovery = <0x1>;
++};
++
++&pon_pwrkey {
++	status = "okay";
++};
++
++&pon_resin {
++	linux,code = <KEY_VOLUMEDOWN>;
++
++	status = "okay";
++};
++
++&q6afedai {
++	dai@20 {
++		reg = <TERTIARY_MI2S_RX>;
++		qcom,sd-lines = <1>;
++	};
++
++	dai@21 {
++		reg = <TERTIARY_MI2S_TX>;
++		qcom,sd-lines = <0>;
++	};
++
++	dai@104 {
++		reg = <DISPLAY_PORT_RX>;
++	};
++
++	dai@110 {
++		reg = <VA_CODEC_DMA_TX_0>;
++	};
++
++	dai@113 {
++		reg = <RX_CODEC_DMA_RX_0>;
++	};
++
++	dai@120 {
++		reg = <TX_CODEC_DMA_TX_3>;
++	};
++
++	dai@122 {
++		reg = <TX_CODEC_DMA_TX_4>;
++	};
++
++	dai@136 {
++		reg = <USB_RX>;
++	};
++};
++
++&q6asmdai {
++	dai@0 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
++	};
++
++	dai@1 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA2>;
++	};
++
++	dai@2 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA3>;
++	};
++
++	dai@3 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA4>;
++	};
++
++	dai@4 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA5>;
++	};
++
++	dai@5 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA6>;
++	};
++
++	dai@6 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA7>;
++	};
++
++	dai@7 {
++		reg = <MSM_FRONTEND_DAI_MULTIMEDIA8>;
++	};
++};
++
++&qup_i2c7_default {
++	status = "disabled";
++};
++
++&qup_spi7_data_clk {
++	status = "disabled";
++};
++
++&qup_spi4_cs_gpio {
++	drive-strength = <6>;
++	bias-disable;
++};
++
++&qup_spi4_data_clk {
++	drive-strength = <6>;
++	bias-disable;
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&qupv3_id_1 {
++	status = "okay";
++};
++
++&qupv3_id_2 {
++	status = "okay";
++};
++
++&rxmacro {
++	status = "okay";
++};
++
++&sound {
++	compatible = "qcom,sm8250-sndcard";
++	pinctrl-0 = <&tert_mi2s_active>;
++	pinctrl-1 = <&tert_mi2s_suspend>;
++	pinctrl-names = "default", "sleep";
++
++	mm1-dai-link {
++		link-name = "MultiMedia1";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
++		};
++	};
++
++	mm2-dai-link {
++		link-name = "MultiMedia2";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
++		};
++	};
++
++	mm3-dai-link {
++		link-name = "MultiMedia3";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA3>;
++		};
++	};
++
++	mm4-dai-link {
++		link-name = "MultiMedia4";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA4>;
++		};
++	};
++
++	mm5-dai-link {
++		link-name = "MultiMedia5";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA5>;
++		};
++	};
++
++	mm6-dai-link {
++		link-name = "MultiMedia6";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA6>;
++		};
++	};
++
++	mm7-dai-link {
++		link-name = "MultiMedia7";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA7>;
++		};
++	};
++
++	mm8-dai-link {
++		link-name = "MultiMedia8";
++
++		cpu {
++			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA8>;
++		};
++	};
++
++	displayport-dai-link {
++		link-name = "DisplayPort Playback";
++
++		codec {
++			sound-dai = <&mdss_dp>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai DISPLAY_PORT_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	speaker-dai-link {
++		link-name = "Speaker Playback";
++
++		codec {
++			sound-dai = <&top_spkr>, <&bottom_spkr>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai TERTIARY_MI2S_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	usb-dai-link {
++		link-name = "USB Playback";
++
++		codec {
++			sound-dai = <&q6usbdai USB_RX>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai USB_RX>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	va-dai-link {
++		link-name = "VA Capture";
++
++		codec {
++			sound-dai = <&vamacro 0>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai VA_CODEC_DMA_TX_0>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	wcd-playback-dai-link {
++		link-name = "WCD Playback";
++
++		codec {
++			sound-dai = <&wcd938x 0>, <&swr1 0>, <&rxmacro 0>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai RX_CODEC_DMA_RX_0>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++
++	wcd-capture-dai-link {
++		link-name = "WCD Capture";
++
++		codec {
++			sound-dai = <&wcd938x 1>, <&swr2 0>, <&txmacro 0>;
++		};
++
++		cpu {
++			sound-dai = <&q6afedai TX_CODEC_DMA_TX_3>;
++		};
++
++		platform {
++			sound-dai = <&q6routing>;
++		};
++	};
++};
++
++&swr1 {
++	status = "okay";
++
++	wcd_rx: codec@0,4 {
++		compatible = "sdw20217010d00";
++		reg = <0 4>;
++		qcom,rx-port-mapping = <1 2 3 4 5>;
++	};
++};
++
++&swr2 {
++	status = "okay";
++
++	wcd_tx: codec@0,3 {
++		compatible = "sdw20217010d00";
++		reg = <0 3>;
++		qcom,tx-port-mapping = <2 2 3 4>;
++	};
++};
++
++&tert_mi2s_active {
++	data1-pins {
++		pins = "gpio137";
++		function = "mi2s2_data1";
++		drive-strength = <8>;
++		bias-disable;
++		output-high;
++	};
++};
++
++&tlmm {
++	gpio-reserved-ranges = <28 4>, <40 4>;
++
++	bt_en_default: bt-default-state {
++		pins = "gpio21";
++		function = "gpio";
++		drive-strength = <16>;
++		bias-pull-up;
++		output-low;
++	};
++
++	bt_en_suspend: bt-suspend-state {
++		pins = "gpio21";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++		output-low;
++	};
++
++ 	aw_irq_gpio_default: aw-irq-gpio-default-state {
++ 		pins = "gpio118";
++ 		function = "gpio";
++ 		drive-strength = <2>;
++ 		input-enable;
++ 		bias-pull-up;
++ 	};
++
++	panel_reset_default: panel-reset-default-state {
++		pins = "gpio75";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	panel_reset_suspend: panel-reset-suspend-state {
++		pins = "gpio75";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	panel_vout_default: panel-vout-default-state {
++		pins = "gpio8";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++		output-high;
++	};
++
++	panel_vout_suspend: panel-vout-suspend-state {
++		pins = "gpio8";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++		output-low;
++	};
++
++	panel_vsync: panel-vsync-state {
++		pins = "gpio66";
++		function = "mdp_vsync";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	tert_mi2s_suspend: tert-mi2s-suspend-state {
++		sck-pins {
++			pins = "gpio133";
++			function = "mi2s2_sck";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++
++		data0-pins {
++			pins = "gpio134";
++			function = "mi2s2_data0";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++
++		data1-pins {
++			pins = "gpio137";
++			function = "mi2s2_data1";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++
++		ws-pins {
++			pins = "gpio135";
++			function = "mi2s2_ws";
++			drive-strength = <2>;
++			bias-pull-down;
++			input-enable;
++		};
++	};
++
++	ts_int_default: ts-int-state {
++		pins = "gpio38", "gpio39";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	ts_rst_suspend: ts-rst-suspend-state {
++		pins = "gpio38";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	wcd_default: wcd-default-state {
++		pins = "gpio32";
++		function = "gpio";
++		drive-strength = <16>;
++		output-low;
++	};
++
++	wlan_en_default: wlan-default-state {
++		pins = "gpio20";
++		function = "gpio";
++		drive-strength = <16>;
++		bias-pull-up;
++		output-low;
++	};
++
++	wlan_en_suspend: wlan-suspend-state {
++		pins = "gpio20";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++		output-low;
++	};
++};
++
++&txmacro {
++	status = "okay";
++};
++
++&uart6 {
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,qca6390-bt";
++		swctrl-gpios = <&tlmm 124 GPIO_ACTIVE_HIGH>;
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddbtcmx-supply = <&vreg_pmu_btcmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p7-supply = <&vreg_pmu_rfa_1p7>;
++	};
++};
++
++&uart12 {
++	status = "okay";
++};
++
++&ufs_mem_hc {
++	vcc-supply = <&vreg_l17a_3p0>;
++	vcc-max-microamp = <800000>;
++	vccq-supply = <&vreg_l6a_1p2>;
++	vccq-max-microamp = <800000>;
++	vccq2-supply = <&vreg_s4a_1p8>;
++	vccq2-max-microamp = <800000>;
++
++	status = "okay";
++};
++
++&ufs_mem_phy {
++	vdda-phy-supply = <&vreg_l5a_0p88>;
++	vdda-pll-supply = <&vreg_l9a_1p2>;
++
++	status = "okay";
++};
++
++&usb_1 {
++	status = "okay";
++};
++
++&usb_1_dwc3 {
++	usb-role-switch;
++};
++
++&usb_1_dwc3_hs_out {
++	remote-endpoint = <&pm8150b_hs_in>;
++};
++
++&usb_1_hsphy {
++	vdda-pll-supply = <&vreg_l5a_0p88>;
++	vdda18-supply = <&vreg_l12a_1p8>;
++	vdda33-supply = <&vreg_l2a_3p1>;
++
++	status = "okay";
++};
++
++&usb_1_qmpphy {
++	vdda-phy-supply = <&vreg_l9a_1p2>;
++	vdda-pll-supply = <&vreg_l18a_0p92>;
++	mode-switch;
++
++	status = "okay";
++};
++
++&usb_1_qmpphy_out {
++	remote-endpoint = <&pm8150b_ss_in>;
++};
++
++&usb_1_qmpphy_dp_in {
++	remote-endpoint = <&mdss_dp_out>;
++};
++
++&vamacro {
++	pinctrl-0 = <&dmic01_active>, <&dmic23_active>;
++	pinctrl-1 = <&dmic01_sleep>, <&dmic23_sleep>;
++	pinctrl-names = "default", "sleep";
++	vdd-micb-supply = <&vreg_bob>;
++	qcom,dmic-sample-rate = <2400000>;
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts
+--- a/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts	1970-01-01 07:30:00.000000000 +0730
++++ b/arch/arm64/boot/dts/qcom/sm8250-oneplus-lemonades.dts	2026-12-20 13:16:37.919687140 +0800
+@@ -0,0 +1,304 @@
++// SPDX-License-Identifier: GPL-2.0 OR BSD-3-Clause
++/*
++ * Copyright (c) 2026, The Linux Foundation.
++ * OnePlus 9R (lemonades / SM8250-AC) device tree based on Nura/postmarketOS 7.2 sm8250-oneplus-common.dtsi.
++ */
++
++#include "sm8250-oneplus-common.dtsi"
++
++/ {
++	model = "OnePlus 9R";
++	compatible = "oneplus,lemonades", "qcom,sm8250", "qcom,kona";
++};
++
++&adsp {
++	firmware-name = "qcom/sm8250/OnePlus/adsp.mbn";
++
++	status = "okay";
++};
++
++&battery {
++	charge-full-design-microamp-hours = <4500000>;
++	energy-full-design-microwatt-hours = <19575000>;
++	voltage-max-design-microvolt = <4350000>;
++};
++
++&cdsp {
++	firmware-name = "qcom/sm8250/OnePlus/cdsp.mbn";
++
++	status = "okay";
++};
++
++&display_panel {
++	compatible = "samsung,amb655x";
++
++	width-mm = <70>;
++	height-mm = <151>;
++
++	status = "okay";
++};
++
++&framebuffer {
++	width = <1080>;
++	height = <2400>;
++	stride = <(1080 * 4)>;
++};
++
++&gpu_zap_shader {
++	firmware-name = "qcom/sm8250/OnePlus/a650_zap.mbn";
++};
++
++&i2c2 {
++	pm8008: pmic@8 {
++		compatible = "qcom,pm8008";
++		reg = <0x8>;
++
++		interrupt-parent = <&tlmm>;
++		interrupts = <112 IRQ_TYPE_EDGE_RISING>;
++
++		reset-gpios = <&tlmm 93 GPIO_ACTIVE_LOW>;
++
++		vdd-l1-l2-supply = <&vreg_s8c_1p3>;
++		vdd-l3-l4-supply = <&vreg_bob>;
++		vdd-l5-supply = <&vreg_bob>;
++		vdd-l6-supply = <&vreg_bob>;
++		vdd-l7-supply = <&vreg_bob>;
++
++		gpio-controller;
++		#gpio-cells = <2>;
++		gpio-ranges = <&pm8008 0 0 2>;
++
++		interrupt-controller;
++		#interrupt-cells = <2>;
++
++		#thermal-sensor-cells = <0>;
++
++		pinctrl {
++			gpio-keys-state {
++				pins = "gpio1";
++				function = "normal";
++			};
++		};
++
++		regulators {
++			ldo1 {
++				regulator-name = "vreg_l1p";
++				regulator-min-microvolt = <528000>;
++				regulator-max-microvolt = <1504000>;
++			};
++
++			ldo2 {
++				regulator-name = "vreg_l2p";
++				regulator-min-microvolt = <528000>;
++				regulator-max-microvolt = <1300000>;
++			};
++
++			ldo3 {
++				regulator-name = "vreg_l3p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo4 {
++				regulator-name = "vreg_l4p";
++				regulator-min-microvolt = <1800000>;
++				regulator-max-microvolt = <1800000>;
++			};
++
++			ldo5 {
++				regulator-name = "vreg_l5p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo6 {
++				regulator-name = "vreg_l6p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++
++			ldo7 {
++				regulator-name = "vreg_l7p";
++				regulator-min-microvolt = <1500000>;
++				regulator-max-microvolt = <3400000>;
++			};
++		};
++	};
++};
++
++&i2c5 {
++	clock-frequency = <400000>;
++
++	status = "okay";
++
++	mp2650_charger: charger@5c {
++		compatible = "mps,mp2650-charger";
++		reg = <0x5c>;
++	};
++};
++
++&i2c13 {
++	clock-frequency = <400000>;
++
++	status = "okay";
++
++	touchscreen@4b {
++		compatible = "syna,s3908";
++		reg = <0x4b>;
++		interrupts-extended = <&tlmm 39 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&vreg_l13a_ts_3p0>;
++		vcc-supply = <&vreg_l1c_1p8>;
++		pinctrl-0 = <&ts_int_default>;
++		pinctrl-1 = <&ts_rst_suspend>;
++		pinctrl-names = "default";
++	};
++};
++
++&i2c16 {
++	status = "okay";
++
++	fuel-gauge@55 {
++		compatible = "ti,bq27541";
++		reg = <0x55>;
++		monitored-battery = <&battery>;
++	};
++};
++
++&intc {
++	mbi-alias = <0x0 0x17a10000>;
++	mbi-ranges = <864 32>;
++	msi-controller;
++};
++
++&pcie2 {
++	msi-parent = <&intc>;
++	pinctrl-0 = <&pcie2_default_state &mdm2ap_active
++		     &mdm_ap2mdm_status_active &mdm_ap2mdm_errfatal_active>;
++	pinctrl-names = "default";
++};
++
++&panel_vout_default {
++	pins = "gpio24";
++};
++
++&panel_vout_suspend {
++	pins = "gpio24";
++};
++
++&qca6390_pmu {
++	vddpmu-supply = <&vreg_s6a_0p95>;
++	vddrfa0p95-supply = <&vreg_s6a_0p95>;
++};
++
++&ramoops {
++	ecc-size = <16>;
++};
++
++&slpi {
++	firmware-name = "qcom/sm8250/slpi/slpi.mdt";
++
++	status = "okay";
++};
++
++&tlmm {
++	mdm2ap_active: mdm2ap-active-state {
++		pins = "gpio1", "gpio3";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-disable;
++	};
++
++	mdm_ap2mdm_status_active: mdm-ap2mdm-status-active-state {
++		pins = "gpio56";
++		function = "gpio";
++		drive-strength = <16>;
++		output-high;
++		bias-disable;
++	};
++
++	mdm_ap2mdm_errfatal_active: mdm-ap2mdm-errfatal-active-state {
++		pins = "gpio57";
++		function = "gpio";
++		drive-strength = <16>;
++		output-low;
++		bias-disable;
++	};
++
++	pm8008_default: pm8008-default-state {
++		pins = "gpio93";
++		function = "gpio";
++		bias-pull-up;
++		output-high;
++		drive-strength = <2>;
++	};
++};
++
++&sound {
++	model = "SM8250-OnePlus-9R";
++	audio-routing =
++		"AMIC2", "MIC BIAS2",
++		"TX DMIC0", "MIC BIAS1",
++		"TX DMIC1", "MIC BIAS1",
++		"TX DMIC2", "MIC BIAS4",
++		"TX DMIC3", "MIC BIAS3",
++		"TX DMIC4", "MIC BIAS4",
++		"TX DMIC5", "MIC BIAS4",
++		"DMIC1", "MIC BIAS1",
++		"DMIC2", "MIC BIAS1",
++		"DMIC3", "MIC BIAS3",
++		"DMIC4", "MIC BIAS3",
++		"DMIC5", "MIC BIAS4",
++		"DMIC6", "MIC BIAS4",
++		"IN1_HPHL", "HPHL_OUT",
++		"IN2_HPHR", "HPHR_OUT",
++		"IN3_AUX", "AUX_OUT",
++		"TX SWR_ADC0", "ADC1_OUTPUT",
++		"TX SWR_ADC1", "ADC2_OUTPUT",
++		"TX SWR_ADC2", "ADC3_OUTPUT",
++		"TX SWR_ADC3", "ADC4_OUTPUT",
++		"TX SWR_DMIC0", "DMIC1_OUTPUT",
++		"TX SWR_DMIC1", "DMIC2_OUTPUT",
++		"TX SWR_DMIC2", "DMIC3_OUTPUT",
++		"TX SWR_DMIC3", "DMIC4_OUTPUT",
++		"TX SWR_DMIC4", "DMIC5_OUTPUT",
++		"TX SWR_DMIC5", "DMIC6_OUTPUT",
++		"TX SWR_DMIC6", "DMIC7_OUTPUT",
++		"TX SWR_DMIC7", "DMIC8_OUTPUT",
++		"RX_TX DEC0_INP", "TX DEC0 MUX",
++		"RX_TX DEC1_INP", "TX DEC1 MUX",
++		"RX_TX DEC2_INP", "TX DEC2 MUX",
++		"RX_TX DEC3_INP", "TX DEC3 MUX",
++		"VA DMIC0", "VA MIC BIAS3",
++		"VA DMIC1", "VA MIC BIAS1",
++		"VA DMIC2", "VA MIC BIAS1",
++		"VA DMIC3", "VA MIC BIAS3",
++		"VA DMIC4", "VA MIC BIAS4",
++		"VA DMIC5", "VA MIC BIAS4",
++		"VA SWR_ADC0", "ADC1_OUTPUT",
++		"VA SWR_ADC1", "ADC2_OUTPUT",
++		"VA SWR_ADC2", "ADC3_OUTPUT",
++		"VA SWR_ADC3", "ADC4_OUTPUT",
++		"VA SWR_MIC0", "DMIC1_OUTPUT",
++		"VA SWR_MIC1", "DMIC2_OUTPUT",
++		"VA SWR_MIC2", "DMIC3_OUTPUT",
++		"VA SWR_MIC3", "DMIC4_OUTPUT",
++		"VA SWR_MIC4", "DMIC5_OUTPUT",
++		"VA SWR_MIC5", "DMIC6_OUTPUT",
++		"VA SWR_MIC6", "DMIC7_OUTPUT",
++		"VA SWR_MIC7", "DMIC8_OUTPUT";
++};
++
++&venus {
++	firmware-name = "qcom/sm8250/OnePlus/kebab/venus.mbn";
++
++	status = "okay";
++};
++
++&vreg_f {
++	status = "disabled";
++};
++
++&wcd938x {
++	qcom,hphl-jack-type-normally-closed;
++};
+diff --git a/drivers/bus/mhi/common.h b/drivers/bus/mhi/common.h
+--- a/drivers/bus/mhi/common.h	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/common.h	2026-12-20 13:16:38.089687890 +0800
+@@ -165,6 +165,20 @@
+ #define MHI_TRE_GET_EV_LINKSPEED(tre)	FIELD_GET(GENMASK(31, 24), (MHI_TRE_GET_DWORD(tre, 1)))
+ #define MHI_TRE_GET_EV_LINKWIDTH(tre)	FIELD_GET(GENMASK(7, 0), (MHI_TRE_GET_DWORD(tre, 0)))
+ 
++/* Capability list in the MHI register space, walked from MISC */
++#define MHI_MISC_OFFSET			0x24
++#define MHI_CAP_CAPID_MASK		GENMASK(31, 24)
++#define MHI_CAP_NEXT_CAP_MASK		GENMASK(23, 12)
++#define MHI_BW_SCALE_CAP_ID		3
++
++/* Bandwidth scaling capability: header at cap offset, config one register in */
++#define MHI_BW_SCALE_CFG_OFFSET		0x04
++#define MHI_BW_SCALE_CFG_CHAN_DB_ID	GENMASK(31, 25)
++#define MHI_BW_SCALE_CFG_ENABLED	BIT(24)
++#define MHI_BW_SCALE_CFG_ER_ID		GENMASK(23, 19)
++#define MHI_BW_SCALE_CHAN_DB		126
++#define MHI_TRE_GET_EV_BW_REQ_SEQ(tre)	FIELD_GET(GENMASK(15, 8), (MHI_TRE_GET_DWORD(tre, 0)))
++
+ /* State change event */
+ #define MHI_SC_EV_PTR			0
+ #define MHI_SC_EV_DWORD0(state)		cpu_to_le32(FIELD_PREP(GENMASK(31, 24), state))
+diff --git a/drivers/bus/mhi/host/boot.c b/drivers/bus/mhi/host/boot.c
+--- a/drivers/bus/mhi/host/boot.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/host/boot.c	2026-12-20 13:16:38.090687894 +0800
+@@ -15,9 +15,61 @@
+ #include <linux/module.h>
+ #include <linux/random.h>
+ #include <linux/slab.h>
++#include <linux/string.h>
+ #include <linux/wait.h>
+ #include "internal.h"
+ 
++#define MHI_SDX55M_SBL_FW "qcom/sdx55m/sbl1.mbn"
++#define MHI_SDX55M_SBL_POLL_DELAY_MS 500
++
++static bool mhi_is_sdx55m_sbl_download(const struct mhi_controller *mhi_cntrl)
++{
++	return mhi_cntrl->fw_image &&
++	       !strcmp(mhi_cntrl->fw_image, MHI_SDX55M_SBL_FW);
++}
++
++static void mhi_sdx55m_queue_sbl_transition(struct mhi_controller *mhi_cntrl)
++{
++	struct device *dev = &mhi_cntrl->mhi_dev->dev;
++	enum mhi_state state;
++	enum mhi_ee_type ee;
++	unsigned long flags;
++	bool enter_m0;
++
++	msleep(MHI_SDX55M_SBL_POLL_DELAY_MS);
++
++	spin_lock_irqsave(&mhi_cntrl->transition_lock, flags);
++	if (!list_empty(&mhi_cntrl->transition_list)) {
++		spin_unlock_irqrestore(&mhi_cntrl->transition_lock, flags);
++		return;
++	}
++	spin_unlock_irqrestore(&mhi_cntrl->transition_lock, flags);
++
++	ee = mhi_get_exec_env(mhi_cntrl);
++	state = mhi_get_mhi_state(mhi_cntrl);
++	dev_info(dev, "Polled SDX55M after SBL load: EE %s, state %s\n",
++		 TO_MHI_EXEC_STR(ee), mhi_state_str(state));
++
++	read_lock_bh(&mhi_cntrl->pm_lock);
++	enter_m0 = state == MHI_STATE_M0 && mhi_cntrl->pm_state != MHI_PM_M0;
++	read_unlock_bh(&mhi_cntrl->pm_lock);
++	if (enter_m0)
++		mhi_pm_m0_transition(mhi_cntrl);
++
++	switch (ee) {
++	case MHI_EE_SBL:
++		mhi_queue_state_transition(mhi_cntrl, DEV_ST_TRANSITION_SBL);
++		break;
++	case MHI_EE_AMSS:
++	case MHI_EE_WFW:
++		mhi_queue_state_transition(mhi_cntrl,
++					   DEV_ST_TRANSITION_MISSION_MODE);
++		break;
++	default:
++		break;
++	}
++}
++
+ /* Setup RDDM vector table for RDDM transfer and program RXVEC */
+ int mhi_rddm_prepare(struct mhi_controller *mhi_cntrl,
+ 		     struct image_info *img_info)
+@@ -507,6 +559,9 @@
+ 	}
+ 
+ 	dev_info(dev, "Wait for device to enter SBL or Mission mode\n");
++	if (mhi_is_sdx55m_sbl_download(mhi_cntrl) &&
++	    MHI_FW_LOAD_CAPABLE(mhi_cntrl->ee))
++		mhi_sdx55m_queue_sbl_transition(mhi_cntrl);
+ 	return;
+ 
+ error_ready_state:
+diff --git a/drivers/bus/mhi/host/init.c b/drivers/bus/mhi/host/init.c
+--- a/drivers/bus/mhi/host/init.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/host/init.c	2026-12-20 13:16:38.090687894 +0800
+@@ -466,6 +466,79 @@
+ 	return ret;
+ }
+ 
++/*
++ * Capability list walk in the MHI register space, as the downstream host does.
++ */
++static int mhi_get_capability_offset(struct mhi_controller *mhi_cntrl,
++				     u32 capability, u32 *offset)
++{
++	u32 cur_cap, next_offset;
++	int ret;
++
++	ret = mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, MHI_MISC_OFFSET, offset);
++	if (ret)
++		return ret;
++
++	do {
++		if (*offset >= mhi_cntrl->reg_len)
++			return -ENXIO;
++
++		ret = mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, *offset, &cur_cap);
++		if (ret)
++			return ret;
++
++		next_offset = FIELD_GET(MHI_CAP_NEXT_CAP_MASK, cur_cap);
++		cur_cap = FIELD_GET(MHI_CAP_CAPID_MASK, cur_cap);
++
++		if (cur_cap == capability)
++			return 0;
++
++		*offset = next_offset;
++	} while (next_offset);
++
++	return -ENXIO;
++}
++
++/*
++ * The flashless SDX55M asks the host to change the PCIe link bandwidth over a
++ * dedicated doorbell and waits for the answer before it leaves its bootloader.
++ * Program the bandwidth-scaling capability so those requests land on the
++ * control event ring (ring 0), which the host already processes, and remember
++ * the doorbell the answer has to be written to.
++ */
++static void mhi_init_bw_scale(struct mhi_controller *mhi_cntrl)
++{
++	struct device *dev = &mhi_cntrl->mhi_dev->dev;
++	u32 cap_offset, chdb_offset, cfg;
++	int ret;
++
++	ret = mhi_get_capability_offset(mhi_cntrl, MHI_BW_SCALE_CAP_ID,
++					&cap_offset);
++	if (ret) {
++		dev_dbg(dev, "Device does not offer bandwidth scaling\n");
++		return;
++	}
++
++	ret = mhi_get_channel_doorbell_offset(mhi_cntrl, &chdb_offset);
++	if (ret)
++		return;
++
++	mhi_cntrl->bw_scale_db = mhi_cntrl->regs + chdb_offset +
++				 (8 * MHI_BW_SCALE_CHAN_DB);
++
++	cfg = FIELD_PREP(MHI_BW_SCALE_CFG_CHAN_DB_ID, MHI_BW_SCALE_CHAN_DB) |
++	      MHI_BW_SCALE_CFG_ENABLED |
++	      FIELD_PREP(MHI_BW_SCALE_CFG_ER_ID, PRIMARY_CMD_RING);
++
++	mhi_write_reg(mhi_cntrl, mhi_cntrl->regs,
++		      cap_offset + MHI_BW_SCALE_CFG_OFFSET, cfg);
++
++	dev_info(dev,
++		 "Bandwidth scaling on: cap %#x, event ring %d, answer doorbell +%#x\n",
++		 cap_offset, PRIMARY_CMD_RING,
++		 chdb_offset + (8 * MHI_BW_SCALE_CHAN_DB));
++}
++
+ int mhi_init_mmio(struct mhi_controller *mhi_cntrl)
+ {
+ 	u32 val;
+@@ -581,6 +654,9 @@
+ 		mhi_event->ring.db_addr = base + val;
+ 	}
+ 
++	/* Tell a bandwidth-scaling capable device where to ask and be answered */
++	mhi_init_bw_scale(mhi_cntrl);
++
+ 	/* Setup DB register for primary CMD rings */
+ 	mhi_cntrl->mhi_cmd[PRIMARY_CMD_RING].ring.db_addr = base + CRDB_LOWER;
+ 
+@@ -672,6 +748,20 @@
+ 	tmp = le32_to_cpu(chan_ctxt->chcfg);
+ 	tmp &= ~CHAN_CTX_CHSTATE_MASK;
+ 	tmp |= FIELD_PREP(CHAN_CTX_CHSTATE_MASK, MHI_CH_STATE_ENABLED);
++	/*
++	 * Restore the burst-mode and poll-config fields on every (re)prepare,
++	 * not just the channel state.  The device can overwrite the chcfg word
++	 * (e.g. when it writes back the channel state during an earlier EE's
++	 * own use of the channel, as the SDX55M SBL does on SAHARA), leaving
++	 * brstmode/pollcfg cleared.  If the channel is then started with
++	 * brstmode 0 the device no longer honours per-element doorbells and
++	 * stalls after each transfer.  Reprogramming from db_cfg keeps the
++	 * context consistent with mhi_init_dev_ctxt() across prepare cycles.
++	 */
++	tmp &= ~CHAN_CTX_BRSTMODE_MASK;
++	tmp |= FIELD_PREP(CHAN_CTX_BRSTMODE_MASK, mhi_chan->db_cfg.brstmode);
++	tmp &= ~CHAN_CTX_POLLCFG_MASK;
++	tmp |= FIELD_PREP(CHAN_CTX_POLLCFG_MASK, mhi_chan->db_cfg.pollcfg);
+ 	chan_ctxt->chcfg = cpu_to_le32(tmp);
+ 
+ 	chan_ctxt->rbase = cpu_to_le64(tre_ring->iommu_base);
+diff --git a/drivers/bus/mhi/host/Kconfig b/drivers/bus/mhi/host/Kconfig
+--- a/drivers/bus/mhi/host/Kconfig	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/host/Kconfig	2026-12-20 13:16:38.089687890 +0800
+@@ -29,3 +29,14 @@
+ 	  This driver provides MHI PCI controller driver for devices such as
+ 	  Qualcomm SDX55 based PCIe modems.
+ 
++config MHI_SAHARA
++	tristate "MHI SAHARA/EFS pipe driver for Qualcomm SDX55M"
++	depends on MHI_BUS
++	help
++	  Expose the SAHARA SBL image-transfer channel as /dev/mhi_pipe_2 and
++	  the post-AMSS EFS sync channel as /dev/mhi_pipe_10 for SDX55M bring-up.
++	  This mirrors the Android downstream mhi_uci userspace contract more
++	  closely than binding those private pipes through the WWAN core.
++
++	  To compile this driver as a module, choose M here: the module will be
++	  called mhi_sahara.
+diff --git a/drivers/bus/mhi/host/main.c b/drivers/bus/mhi/host/main.c
+--- a/drivers/bus/mhi/host/main.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/host/main.c	2026-12-20 13:16:38.091687899 +0800
+@@ -9,14 +9,635 @@
+ #include <linux/dma-direction.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/interrupt.h>
++#include <linux/iommu.h>
+ #include <linux/list.h>
+ #include <linux/mhi.h>
+ #include <linux/module.h>
++#include <linux/msi.h>
++#include <linux/pci.h>
+ #include <linux/skbuff.h>
+ #include <linux/slab.h>
++#include <linux/string.h>
+ #include "internal.h"
+ #include "trace.h"
+ 
++static bool mhi_sdx55m_sahara_recover_unexpected_tre = true;
++module_param_named(sdx55m_sahara_recover_unexpected_tre,
++		   mhi_sdx55m_sahara_recover_unexpected_tre, bool, 0644);
++MODULE_PARM_DESC(sdx55m_sahara_recover_unexpected_tre,
++		 "Recover SDX55M SAHARA unexpected TRE events; default on to match downstream MHI");
++
++static bool mhi_is_sdx55m_sbl(const struct mhi_controller *mhi_cntrl)
++{
++	return mhi_cntrl->name &&
++	       !strcmp(mhi_cntrl->name, "qcom-sdx55m") &&
++	       mhi_cntrl->ee == MHI_EE_SBL;
++}
++
++static bool mhi_is_sdx55m_sahara(const struct mhi_controller *mhi_cntrl,
++				 const struct mhi_chan *mhi_chan)
++{
++	return mhi_is_sdx55m_sbl(mhi_cntrl) &&
++	       mhi_chan && mhi_chan->name &&
++	       !strcmp(mhi_chan->name, "SAHARA");
++}
++
++/*
++ * Channels the SDX55M SBL opens itself and never acknowledges a host START on:
++ * the SAHARA image-transfer pair and the BL boot log.  The host still has to
++ * prepare them (queue RX/TX buffers) or the SBL stalls writing its log.
++ */
++static bool mhi_is_sdx55m_sbl_chan(const struct mhi_controller *mhi_cntrl,
++				   const struct mhi_chan *mhi_chan)
++{
++	if (!mhi_is_sdx55m_sbl(mhi_cntrl) || !mhi_chan || !mhi_chan->name)
++		return false;
++	return !strcmp(mhi_chan->name, "SAHARA") ||
++	       !strcmp(mhi_chan->name, "BL");
++}
++
++static void __mhi_sdx55m_drain_events(struct mhi_controller *mhi_cntrl)
++{
++	struct mhi_event *mhi_event;
++	u32 i;
++
++	if (!mhi_is_sdx55m_sbl(mhi_cntrl) || !mhi_cntrl->mhi_event)
++		return;
++
++	mhi_event = mhi_cntrl->mhi_event;
++	for (i = 0; i < mhi_cntrl->total_ev_rings; i++, mhi_event++) {
++		if (mhi_event->offload_ev)
++			continue;
++
++		spin_lock_bh(&mhi_event->lock);
++		mhi_event->process_event(mhi_cntrl, mhi_event, U32_MAX);
++		spin_unlock_bh(&mhi_event->lock);
++	}
++}
++
++static bool mhi_sdx55m_sahara_chan_running(struct mhi_controller *mhi_cntrl,
++					   struct mhi_chan *mhi_chan,
++					   u32 *chcfg)
++{
++	struct mhi_chan_ctxt *chan_ctxt;
++	enum mhi_state state;
++	enum mhi_ee_type ee;
++	u32 ch_state;
++
++	if (!mhi_cntrl->mhi_ctxt || mhi_chan->chan >= mhi_cntrl->max_chan)
++		return false;
++
++	chan_ctxt = &mhi_cntrl->mhi_ctxt->chan_ctxt[mhi_chan->chan];
++	*chcfg = le32_to_cpu(chan_ctxt->chcfg);
++	ch_state = (*chcfg & CHAN_CTX_CHSTATE_MASK) >> __ffs(CHAN_CTX_CHSTATE_MASK);
++
++	ee = mhi_get_exec_env(mhi_cntrl);
++	state = mhi_get_mhi_state(mhi_cntrl);
++
++	return ch_state == MHI_CH_STATE_RUNNING &&
++	       ee == MHI_EE_SBL && state == MHI_STATE_M0;
++}
++
++static dma_addr_t mhi_sdx55m_ring_dma(struct mhi_ring *ring, void *ptr)
++{
++	return ring->iommu_base + (ptr - ring->base);
++}
++
++static void *mhi_sdx55m_ring_next(struct mhi_ring *ring, void *ptr)
++{
++	ptr += ring->el_size;
++	if (ptr >= ring->base + ring->len)
++		ptr = ring->base;
++
++	return ptr;
++}
++
++static void *mhi_sdx55m_ring_prev(struct mhi_ring *ring, void *ptr)
++{
++	if (ptr == ring->base)
++		ptr = ring->base + ring->len;
++
++	return ptr - ring->el_size;
++}
++
++void mhi_sdx55m_drain_events(struct mhi_device *mhi_dev)
++{
++	if (mhi_dev)
++		__mhi_sdx55m_drain_events(mhi_dev->mhi_cntrl);
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_drain_events);
++
++static void mhi_sdx55m_resync_sahara_chan_db(struct mhi_controller *mhi_cntrl,
++					     struct mhi_chan *mhi_chan)
++{
++	struct mhi_ring *ring;
++
++	if (!mhi_is_sdx55m_sahara(mhi_cntrl, mhi_chan))
++		return;
++
++	ring = &mhi_chan->tre_ring;
++	if (!ring->ctxt_wp)
++		return;
++
++	mhi_chan->db_cfg.db_val = le64_to_cpu(*ring->ctxt_wp);
++}
++
++void mhi_sdx55m_resync_sahara_doorbells(struct mhi_device *mhi_dev)
++{
++	if (!mhi_dev)
++		return;
++
++	mhi_sdx55m_resync_sahara_chan_db(mhi_dev->mhi_cntrl,
++					 mhi_dev->ul_chan);
++	mhi_sdx55m_resync_sahara_chan_db(mhi_dev->mhi_cntrl,
++					 mhi_dev->dl_chan);
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_resync_sahara_doorbells);
++
++static void mhi_sdx55m_kick_sahara_chan(struct mhi_controller *mhi_cntrl,
++					struct mhi_chan *mhi_chan)
++{
++	struct mhi_ring *ring;
++
++	if (!mhi_is_sdx55m_sahara(mhi_cntrl, mhi_chan))
++		return;
++
++	ring = &mhi_chan->tre_ring;
++	if (!ring->wp || !ring->base || !ring->ctxt_wp)
++		return;
++
++	read_lock_bh(&mhi_chan->lock);
++	if (mhi_chan->ch_state == MHI_CH_STATE_ENABLED)
++		mhi_ring_chan_db(mhi_cntrl, mhi_chan);
++	read_unlock_bh(&mhi_chan->lock);
++}
++
++void mhi_sdx55m_kick_sahara_doorbells(struct mhi_device *mhi_dev)
++{
++	struct mhi_controller *mhi_cntrl;
++
++	if (!mhi_dev)
++		return;
++	mhi_cntrl = mhi_dev->mhi_cntrl;
++
++	read_lock_bh(&mhi_cntrl->pm_lock);
++	if (MHI_DB_ACCESS_VALID(mhi_cntrl)) {
++		mhi_sdx55m_kick_sahara_chan(mhi_cntrl, mhi_dev->ul_chan);
++		mhi_sdx55m_kick_sahara_chan(mhi_cntrl, mhi_dev->dl_chan);
++	}
++	read_unlock_bh(&mhi_cntrl->pm_lock);
++
++	__mhi_sdx55m_drain_events(mhi_cntrl);
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_kick_sahara_doorbells);
++
++static int mhi_sdx55m_send_chan_cmd(struct mhi_controller *mhi_cntrl,
++				    struct mhi_chan *mhi_chan,
++				    enum mhi_cmd_type cmd)
++{
++	if (!mhi_is_sdx55m_sahara(mhi_cntrl, mhi_chan))
++		return -EINVAL;
++	return mhi_send_cmd(mhi_cntrl, mhi_chan, cmd);
++}
++
++int mhi_sdx55m_reset_sahara(struct mhi_device *mhi_dev)
++{
++	struct mhi_controller *mhi_cntrl;
++	int ret;
++
++	if (!mhi_dev || !mhi_dev->ul_chan || !mhi_dev->dl_chan)
++		return -EINVAL;
++	mhi_cntrl = mhi_dev->mhi_cntrl;
++
++	read_lock_bh(&mhi_cntrl->pm_lock);
++	if (!MHI_DB_ACCESS_VALID(mhi_cntrl)) {
++		read_unlock_bh(&mhi_cntrl->pm_lock);
++		return -EIO;
++	}
++	read_unlock_bh(&mhi_cntrl->pm_lock);
++
++	ret = mhi_sdx55m_send_chan_cmd(mhi_cntrl, mhi_dev->ul_chan,
++				       MHI_CMD_RESET_CHAN);
++	if (ret)
++		return ret;
++	ret = mhi_sdx55m_send_chan_cmd(mhi_cntrl, mhi_dev->dl_chan,
++				       MHI_CMD_RESET_CHAN);
++	if (ret)
++		return ret;
++	ret = mhi_sdx55m_send_chan_cmd(mhi_cntrl, mhi_dev->ul_chan,
++				       MHI_CMD_START_CHAN);
++	if (ret)
++		return ret;
++	ret = mhi_sdx55m_send_chan_cmd(mhi_cntrl, mhi_dev->dl_chan,
++				       MHI_CMD_START_CHAN);
++	if (ret)
++		return ret;
++
++	__mhi_sdx55m_drain_events(mhi_cntrl);
++	return 0;
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_reset_sahara);
++
++static int mhi_update_channel_state(struct mhi_controller *mhi_cntrl,
++				    struct mhi_chan *mhi_chan,
++				    enum mhi_ch_state_type to_state);
++
++static int mhi_sdx55m_restart_chan_preserve(struct mhi_controller *mhi_cntrl,
++					    struct mhi_chan *mhi_chan)
++{
++	struct mhi_chan_ctxt *chan_ctxt;
++	struct mhi_ring *tre_ring;
++	struct device *dev;
++	dma_addr_t rp_dma;
++	dma_addr_t wp_dma;
++	bool full_ring;
++	u32 tmp;
++	int ret;
++
++	if (!mhi_is_sdx55m_sahara(mhi_cntrl, mhi_chan))
++		return -EINVAL;
++	if (mhi_chan->offload_ch)
++		return -EINVAL;
++	if (mhi_chan->chan >= mhi_cntrl->max_chan || !mhi_cntrl->mhi_ctxt)
++		return -EINVAL;
++
++	dev = &mhi_chan->mhi_dev->dev;
++	chan_ctxt = &mhi_cntrl->mhi_ctxt->chan_ctxt[mhi_chan->chan];
++	tre_ring = &mhi_chan->tre_ring;
++
++	mutex_lock(&mhi_chan->mutex);
++
++	if (!(BIT(mhi_cntrl->ee) & mhi_chan->ee_mask)) {
++		ret = -ENOTCONN;
++		goto out_unlock;
++	}
++	if (!tre_ring->base || !tre_ring->wp || !chan_ctxt->rbase) {
++		ret = -EINVAL;
++		goto out_unlock;
++	}
++
++	/*
++	 * RESET via the normal path so the SDX55M workaround in
++	 * mhi_update_channel_state can accept a missing completion when the
++	 * device-side channel is already RUNNING.  This sets local ch_state
++	 * to DISABLED on the workaround success path.
++	 */
++	ret = mhi_update_channel_state(mhi_cntrl, mhi_chan,
++				       MHI_CH_STATE_TYPE_RESET);
++	if (ret)
++		dev_warn(dev, "%d: SDX55M SAHARA preserve-restart RESET ret=%d\n",
++			 mhi_chan->chan, ret);
++
++	/*
++	 * Skip mhi_reset_chan() and mhi_deinit_chan_ctxt() so buf_ring stays
++	 * populated and tre_ring rbase/rlen remain valid.  Re-prime chan_ctxt
++	 * to reflect the current local rp/wp so the next START makes the device
++	 * pick up our pre-queued buffers immediately.  This is important after
++	 * the DL ring wrapped: forcing rp back to rbase can alias a full ring
++	 * with an empty ring when wp also happens to be rbase.
++	 */
++	tmp = le32_to_cpu(chan_ctxt->chcfg);
++	tmp &= ~CHAN_CTX_CHSTATE_MASK;
++	tmp |= FIELD_PREP(CHAN_CTX_CHSTATE_MASK, MHI_CH_STATE_ENABLED);
++	chan_ctxt->chcfg = cpu_to_le32(tmp);
++
++	full_ring = mhi_sdx55m_ring_next(tre_ring, tre_ring->wp) ==
++		    tre_ring->rp;
++	rp_dma = mhi_sdx55m_ring_dma(tre_ring, tre_ring->rp);
++	wp_dma = mhi_sdx55m_ring_dma(tre_ring, full_ring ?
++				     mhi_sdx55m_ring_prev(tre_ring, tre_ring->rp) :
++				     tre_ring->wp);
++
++	if (full_ring)
++		dev_info(dev,
++			 "%d: SDX55M SAHARA preserve full ring rp=0x%llx wp=0x%llx\n",
++			 mhi_chan->chan, (unsigned long long)rp_dma,
++			 (unsigned long long)wp_dma);
++
++	chan_ctxt->rp = cpu_to_le64(rp_dma);
++	chan_ctxt->wp = cpu_to_le64(wp_dma);
++	tre_ring->ctxt_wp = &chan_ctxt->wp;
++	mhi_chan->db_cfg.db_mode = 1;
++	smp_wmb();
++
++	ret = mhi_update_channel_state(mhi_cntrl, mhi_chan,
++				       MHI_CH_STATE_TYPE_START);
++	if (ret)
++		dev_warn(dev, "%d: SDX55M SAHARA preserve-restart START ret=%d\n",
++			 mhi_chan->chan, ret);
++
++	/* Re-ring channel doorbell so the device sees our current wp */
++	read_lock_bh(&mhi_cntrl->pm_lock);
++	if (MHI_DB_ACCESS_VALID(mhi_cntrl)) {
++		read_lock_bh(&mhi_chan->lock);
++		if (mhi_chan->ch_state == MHI_CH_STATE_ENABLED)
++			mhi_ring_chan_db(mhi_cntrl, mhi_chan);
++		read_unlock_bh(&mhi_chan->lock);
++	}
++	read_unlock_bh(&mhi_cntrl->pm_lock);
++
++	ret = 0;
++out_unlock:
++	mutex_unlock(&mhi_chan->mutex);
++	return ret;
++}
++
++int mhi_sdx55m_restart_sahara_preserve(struct mhi_device *mhi_dev)
++{
++	struct mhi_controller *mhi_cntrl;
++	int ul_ret, dl_ret;
++
++	if (!mhi_dev || !mhi_dev->ul_chan || !mhi_dev->dl_chan)
++		return -EINVAL;
++	mhi_cntrl = mhi_dev->mhi_cntrl;
++
++	ul_ret = mhi_sdx55m_restart_chan_preserve(mhi_cntrl, mhi_dev->ul_chan);
++	dl_ret = mhi_sdx55m_restart_chan_preserve(mhi_cntrl, mhi_dev->dl_chan);
++
++	__mhi_sdx55m_drain_events(mhi_cntrl);
++
++	return ul_ret ?: dl_ret;
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_restart_sahara_preserve);
++
++static void mhi_sdx55m_dump_chan(struct device *dev,
++				 struct mhi_controller *mhi_cntrl,
++				 struct mhi_chan *mhi_chan)
++{
++	struct mhi_chan_ctxt *ctxt;
++	struct mhi_ring *tre, *buf;
++	u32 chcfg;
++
++	if (!mhi_chan || !mhi_chan->configured)
++		return;
++	if (mhi_chan->chan >= mhi_cntrl->max_chan || !mhi_cntrl->mhi_ctxt)
++		return;
++
++	ctxt = &mhi_cntrl->mhi_ctxt->chan_ctxt[mhi_chan->chan];
++	tre = &mhi_chan->tre_ring;
++	buf = &mhi_chan->buf_ring;
++	chcfg = le32_to_cpu(ctxt->chcfg);
++
++	dev_info(dev,
++		 "  ch%u %s dir=%d ee_mask=0x%x ch_state(local)=0x%x ccs=0x%x\n",
++		 mhi_chan->chan, mhi_chan->name ?: "?", mhi_chan->dir,
++		 mhi_chan->ee_mask, mhi_chan->ch_state, mhi_chan->ccs);
++	dev_info(dev,
++		 "    ctx chstate=0x%lx brstmode=0x%lx pollcfg=0x%lx chtype=0x%x erindex=%u\n",
++		 (chcfg & CHAN_CTX_CHSTATE_MASK) >> __ffs(CHAN_CTX_CHSTATE_MASK),
++		 (chcfg & CHAN_CTX_BRSTMODE_MASK) >> __ffs(CHAN_CTX_BRSTMODE_MASK),
++		 (chcfg & CHAN_CTX_POLLCFG_MASK) >> __ffs(CHAN_CTX_POLLCFG_MASK),
++		 le32_to_cpu(ctxt->chtype), le32_to_cpu(ctxt->erindex));
++	dev_info(dev,
++		 "    ctx rbase=0x%llx rlen=0x%llx rp=0x%llx wp=0x%llx\n",
++		 le64_to_cpu(ctxt->rbase), le64_to_cpu(ctxt->rlen),
++		 le64_to_cpu(ctxt->rp), le64_to_cpu(ctxt->wp));
++	dev_info(dev,
++		 "    tre local rp=%px wp=%px ctxt_wp_le=0x%llx elements=%zu db_cached=0x%llx\n",
++		 tre->rp, tre->wp,
++		 tre->ctxt_wp ? le64_to_cpu(*tre->ctxt_wp) : 0ULL,
++		 tre->elements, mhi_chan->db_cfg.db_val);
++	dev_info(dev,
++		 "    buf local rp=%px wp=%px elements=%zu\n",
++		 buf->rp, buf->wp, buf->elements);
++}
++
++static void mhi_sdx55m_dump_event(struct device *dev,
++				  struct mhi_controller *mhi_cntrl,
++				  struct mhi_event *mhi_event, u32 index)
++{
++	struct mhi_event_ctxt *ctxt;
++	struct mhi_ring *ring;
++	u32 intmod;
++
++	if (!mhi_cntrl->mhi_ctxt)
++		return;
++	if (mhi_event->offload_ev) {
++		dev_info(dev, "  er%u offload\n", index);
++		return;
++	}
++
++	ctxt = &mhi_cntrl->mhi_ctxt->er_ctxt[index];
++	ring = &mhi_event->ring;
++	intmod = le32_to_cpu(ctxt->intmod);
++
++	dev_info(dev,
++		 "  er%u chan=%d hw_ring=%d data_type=%d irq=%u priority=%u\n",
++		 index, mhi_event->chan, mhi_event->hw_ring,
++		 mhi_event->data_type, mhi_event->irq, mhi_event->priority);
++	dev_info(dev,
++		 "    ctx intmodc=%lu intmodt=%lu rbase=0x%llx rlen=0x%llx rp=0x%llx wp=0x%llx\n",
++		 (intmod & EV_CTX_INTMODC_MASK) >> __ffs(EV_CTX_INTMODC_MASK),
++		 (intmod & EV_CTX_INTMODT_MASK) >> __ffs(EV_CTX_INTMODT_MASK),
++		 le64_to_cpu(ctxt->rbase), le64_to_cpu(ctxt->rlen),
++		 le64_to_cpu(ctxt->rp), le64_to_cpu(ctxt->wp));
++	dev_info(dev,
++		 "    ring local rp=%px wp=%px elements=%zu db_cached=0x%llx\n",
++		 ring->rp, ring->wp, ring->elements,
++		 mhi_event->db_cfg.db_val);
++}
++
++static void mhi_sdx55m_dump_pci_iommu(struct device *dev,
++				      struct pci_dev *pdev)
++{
++	struct iommu_group *group;
++
++	group = iommu_group_get(&pdev->dev);
++	dev_info(dev, " pci iommu_group=%d dma_mask=0x%llx coherent_dma_mask=0x%llx\n",
++		 group ? iommu_group_id(group) : -1,
++		 pdev->dev.dma_mask ? *pdev->dev.dma_mask : 0ULL,
++		 pdev->dev.coherent_dma_mask);
++	if (group)
++		iommu_group_put(group);
++
++#if IS_ENABLED(CONFIG_IOMMU_API)
++	{
++		struct iommu_fwspec *fwspec = dev_iommu_fwspec_get(&pdev->dev);
++		u32 i;
++
++		if (!fwspec)
++			return;
++
++		dev_info(dev, " pci iommu_fwspec flags=0x%x num_ids=%u\n",
++			 fwspec->flags, fwspec->num_ids);
++		for (i = 0; i < fwspec->num_ids; i++)
++			dev_info(dev, "   iommu id[%u]=0x%x\n",
++				 i, fwspec->ids[i]);
++	}
++#endif
++}
++
++static void mhi_sdx55m_dump_pci_msi_caps(struct device *dev,
++					 struct pci_dev *pdev)
++{
++	u8 cap;
++	u16 flags;
++
++	cap = pci_find_capability(pdev, PCI_CAP_ID_MSI);
++	if (cap) {
++		u32 addr_lo = 0, addr_hi = 0;
++		u16 data = 0;
++		unsigned int qmask, qsize;
++		int data_offset;
++
++		pci_read_config_word(pdev, cap + PCI_MSI_FLAGS, &flags);
++		pci_read_config_dword(pdev, cap + PCI_MSI_ADDRESS_LO, &addr_lo);
++		if (flags & PCI_MSI_FLAGS_64BIT) {
++			pci_read_config_dword(pdev, cap + PCI_MSI_ADDRESS_HI,
++					      &addr_hi);
++			data_offset = PCI_MSI_DATA_64;
++		} else {
++			data_offset = PCI_MSI_DATA_32;
++		}
++		pci_read_config_word(pdev, cap + data_offset, &data);
++
++		qmask = 1U << ((flags & PCI_MSI_FLAGS_QMASK) >> 1);
++		qsize = 1U << ((flags & PCI_MSI_FLAGS_QSIZE) >> 4);
++
++		dev_info(dev,
++			 " pci MSI cap=0x%x flags=0x%x enable=%u 64bit=%u qmask=%u qsize=%u msg_addr=0x%08x%08x msg_data=0x%04x\n",
++			 cap, flags, !!(flags & PCI_MSI_FLAGS_ENABLE),
++			 !!(flags & PCI_MSI_FLAGS_64BIT), qmask, qsize,
++			 addr_hi, addr_lo, data);
++	} else {
++		dev_info(dev, " pci MSI cap=none\n");
++	}
++
++	cap = pci_find_capability(pdev, PCI_CAP_ID_MSIX);
++	if (cap) {
++		u32 table = 0, pba = 0;
++
++		pci_read_config_word(pdev, cap + PCI_MSIX_FLAGS, &flags);
++		pci_read_config_dword(pdev, cap + PCI_MSIX_TABLE, &table);
++		pci_read_config_dword(pdev, cap + PCI_MSIX_PBA, &pba);
++
++		dev_info(dev,
++			 " pci MSI-X cap=0x%x flags=0x%x enable=%u maskall=%u table_size=%u table_bir=%u table_off=0x%x pba_bir=%u pba_off=0x%x\n",
++			 cap, flags, !!(flags & PCI_MSIX_FLAGS_ENABLE),
++			 !!(flags & PCI_MSIX_FLAGS_MASKALL),
++			 (flags & PCI_MSIX_FLAGS_QSIZE) + 1,
++			 table & PCI_MSIX_TABLE_BIR,
++			 table & PCI_MSIX_TABLE_OFFSET,
++			 pba & PCI_MSIX_PBA_BIR,
++			 pba & PCI_MSIX_PBA_OFFSET);
++	} else {
++		dev_info(dev, " pci MSI-X cap=none\n");
++	}
++}
++
++static void mhi_sdx55m_dump_pci_irqs(struct device *dev,
++				     struct mhi_controller *mhi_cntrl,
++				     struct pci_dev *pdev)
++{
++	u32 i;
++
++	if (!mhi_cntrl->irq)
++		return;
++
++	for (i = 0; i < mhi_cntrl->nr_irqs; i++) {
++		struct msi_msg msg = {};
++		int pci_irq;
++
++		pci_irq = pci_irq_vector(pdev, i);
++		get_cached_msi_msg(mhi_cntrl->irq[i], &msg);
++		dev_info(dev,
++			 "   irq[%u]=%d pci_irq=%d cached_msi_addr=0x%08x%08x cached_msi_data=0x%04x\n",
++			 i, mhi_cntrl->irq[i], pci_irq,
++			 msg.address_hi, msg.address_lo, msg.data);
++	}
++}
++
++static void mhi_sdx55m_dump_pci_state(struct device *dev,
++				      struct mhi_controller *mhi_cntrl)
++{
++	struct pci_dev *pdev;
++
++	if (!mhi_cntrl->cntrl_dev || !dev_is_pci(mhi_cntrl->cntrl_dev))
++		return;
++
++	pdev = to_pci_dev(mhi_cntrl->cntrl_dev);
++	dev_info(dev,
++		 " pci %s vendor=0x%04x device=0x%04x subsystem=0x%04x:0x%04x msi_enabled=%u msix_enabled=%u nr_irqs=%u\n",
++		 pci_name(pdev), pdev->vendor, pdev->device,
++		 pdev->subsystem_vendor, pdev->subsystem_device,
++		 pdev->msi_enabled, pdev->msix_enabled, mhi_cntrl->nr_irqs);
++
++	mhi_sdx55m_dump_pci_iommu(dev, pdev);
++	mhi_sdx55m_dump_pci_msi_caps(dev, pdev);
++	mhi_sdx55m_dump_pci_irqs(dev, mhi_cntrl, pdev);
++}
++
++void mhi_sdx55m_dump_sahara_state(struct mhi_device *mhi_dev)
++{
++	struct mhi_controller *mhi_cntrl;
++	struct mhi_chan *mhi_chan;
++	struct mhi_event *mhi_event;
++	struct device *dev;
++	u32 i;
++
++	if (!mhi_dev)
++		return;
++	mhi_cntrl = mhi_dev->mhi_cntrl;
++	dev = &mhi_dev->dev;
++
++	dev_info(dev,
++		 "SDX55M SAHARA state: ee=%s mhi_state=%s pm_state=0x%x dev_wake=%d pending=%d M0=%u M2=%u M3=%u\n",
++		 TO_MHI_EXEC_STR(mhi_get_exec_env(mhi_cntrl)),
++		 mhi_state_str(mhi_get_mhi_state(mhi_cntrl)),
++		 mhi_cntrl->pm_state,
++		 atomic_read(&mhi_cntrl->dev_wake),
++		 atomic_read(&mhi_cntrl->pending_pkts),
++		 mhi_cntrl->M0, mhi_cntrl->M2, mhi_cntrl->M3);
++
++	mhi_sdx55m_dump_pci_state(dev, mhi_cntrl);
++
++	{
++		u32 mhistatus = 0, execenv = 0, bhi_status = 0, bhi_errcode = 0;
++
++		if (mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, MHISTATUS, &mhistatus) ||
++		    mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, BHI_EXECENV, &execenv) ||
++		    mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, BHI_STATUS, &bhi_status) ||
++		    mhi_read_reg(mhi_cntrl, mhi_cntrl->regs, BHI_ERRCODE, &bhi_errcode))
++			dev_warn(dev, "SDX55M MHI/BHI register read failed\n");
++		dev_info(dev,
++			 " registers: MHISTATUS=0x%08x BHI_EXECENV=0x%08x BHI_STATUS=0x%08x BHI_ERRCODE=0x%08x\n",
++			 mhistatus, execenv, bhi_status, bhi_errcode);
++	}
++
++	dev_info(dev, " channels:\n");
++	mhi_sdx55m_dump_chan(dev, mhi_cntrl, mhi_dev->ul_chan);
++	mhi_sdx55m_dump_chan(dev, mhi_cntrl, mhi_dev->dl_chan);
++
++	if (!mhi_cntrl->mhi_event)
++		return;
++
++	dev_info(dev, " event rings (SAHARA uses ch2/3 er_index=1):\n");
++	mhi_event = mhi_cntrl->mhi_event;
++	for (i = 0; i < mhi_cntrl->total_ev_rings; i++, mhi_event++) {
++		struct mhi_chan *erchan = mhi_event->mhi_chan;
++		bool is_sahara_er = false;
++
++		if (mhi_dev->ul_chan && i == mhi_dev->ul_chan->er_index)
++			is_sahara_er = true;
++		if (mhi_dev->dl_chan && i == mhi_dev->dl_chan->er_index)
++			is_sahara_er = true;
++		if (erchan && erchan->name && !strcmp(erchan->name, "SAHARA"))
++			is_sahara_er = true;
++		/* Always include CTRL+DATA ring 0 for context */
++		if (i != 0 && !is_sahara_er)
++			continue;
++		mhi_sdx55m_dump_event(dev, mhi_cntrl, mhi_event, i);
++	}
++
++	mhi_chan = mhi_cntrl->mhi_chan;
++	dev_info(dev,
++		 " misc: total_ev_rings=%u hw_ev_rings=%u max_chan=%u\n",
++		 mhi_cntrl->total_ev_rings, mhi_cntrl->hw_ev_rings,
++		 mhi_cntrl->max_chan);
++	(void)mhi_chan;
++}
++EXPORT_SYMBOL_GPL(mhi_sdx55m_dump_sahara_state);
++
+ int __must_check mhi_read_reg(struct mhi_controller *mhi_cntrl,
+ 			      void __iomem *base, u32 offset, u32 *out)
+ {
+@@ -607,9 +1228,11 @@
+ 	case MHI_EV_CC_EOT:
+ 	{
+ 		dma_addr_t ptr = MHI_TRE_GET_EV_PTR(event);
++		dma_addr_t local_rp_dma, ev_tre_dma, dev_rp_dma;
+ 		struct mhi_ring_element *local_rp, *ev_tre;
+ 		void *dev_rp, *next_rp;
+ 		struct mhi_buf_info *buf_info;
++		bool recover_unexpected = false;
+ 		u16 xfer_len;
+ 
+ 		if (!is_valid_ring_ptr(tre_ring, ptr)) {
+@@ -632,18 +1255,50 @@
+ 		if (next_rp >= tre_ring->base + tre_ring->len)
+ 			next_rp = tre_ring->base;
+ 		if (dev_rp != next_rp && !MHI_TRE_DATA_GET_CHAIN(local_rp)) {
+-			dev_err(&mhi_cntrl->mhi_dev->dev,
+-				"Event element points to an unexpected TRE\n");
+-			break;
++			if (mhi_sdx55m_sahara_recover_unexpected_tre &&
++			    mhi_is_sdx55m_sahara(mhi_cntrl, mhi_chan) &&
++			    mhi_chan->dir == DMA_FROM_DEVICE) {
++				recover_unexpected = true;
++				local_rp_dma = mhi_sdx55m_ring_dma(tre_ring,
++								   local_rp);
++				ev_tre_dma = mhi_sdx55m_ring_dma(tre_ring,
++								 ev_tre);
++				dev_rp_dma = mhi_sdx55m_ring_dma(tre_ring,
++								 dev_rp);
++				dev_warn(&mhi_cntrl->mhi_dev->dev,
++					 "%d: SDX55M SAHARA recover DL TRE local=0x%llx event=0x%llx dev=0x%llx\n",
++					 mhi_chan->chan,
++					 (unsigned long long)local_rp_dma,
++					 (unsigned long long)ev_tre_dma,
++					 (unsigned long long)dev_rp_dma);
++			} else {
++				dev_err(&mhi_cntrl->mhi_dev->dev,
++					"Event element points to an unexpected TRE\n");
++				break;
++			}
+ 		}
+ 
+ 		while (local_rp != dev_rp) {
++			bool last_tre = local_rp == ev_tre;
++
+ 			buf_info = buf_ring->rp;
+-			/* If it's the last TRE, get length from the event */
+-			if (local_rp == ev_tre)
++			/*
++			 * In the SDX55M SBL recovery path, intermediate entries
++			 * are only consumed to resync the host ring view.  Do not
++			 * expose stale data as a valid Sahara packet.
++			 */
++			if (recover_unexpected && !last_tre) {
++				xfer_len = 0;
++				result.transaction_status = -EOVERFLOW;
++			} else if (last_tre) {
+ 				xfer_len = MHI_TRE_GET_EV_LEN(event);
+-			else
++				result.transaction_status =
++					(ev_code == MHI_EV_CC_OVERFLOW) ? -EOVERFLOW : 0;
++			} else {
+ 				xfer_len = buf_info->len;
++				result.transaction_status =
++					(ev_code == MHI_EV_CC_OVERFLOW) ? -EOVERFLOW : 0;
++			}
+ 
+ 			/* Unmap if it's not pre-mapped by client */
+ 			if (likely(!buf_info->pre_mapped))
+@@ -868,6 +1523,23 @@
+ 			write_unlock_irq(&mhi_cntrl->pm_lock);
+ 			dev_dbg(dev, "Received BW_REQ event\n");
+ 			mhi_cntrl->status_cb(mhi_cntrl, MHI_CB_BW_REQ);
++
++			/*
++			 * Answer on the bandwidth doorbell the capability was
++			 * programmed with.  The flashless SDX55M does not
++			 * continue booting until it sees this acknowledgement;
++			 * no interconnect vote is made for the request yet.
++			 */
++			if (mhi_cntrl->bw_scale_db) {
++				u32 seq = MHI_TRE_GET_EV_BW_REQ_SEQ(local_rp);
++
++				mhi_write_reg(mhi_cntrl, mhi_cntrl->bw_scale_db,
++					      0, FIELD_PREP(GENMASK(7, 0), seq));
++				dev_info(dev,
++					 "Answered BW request seq %u (speed %#x width %#x)\n",
++					 seq, link_info->target_link_speed,
++					 link_info->target_link_width);
++			}
+ 			break;
+ 		}
+ 		case MHI_PKT_TYPE_STATE_CHANGE_EVENT:
+@@ -1358,6 +2030,8 @@
+ {
+ 	struct device *dev = &mhi_chan->mhi_dev->dev;
+ 	enum mhi_cmd_type cmd = MHI_CMD_NOP;
++	bool sdx55m_sahara = mhi_is_sdx55m_sbl_chan(mhi_cntrl, mhi_chan);
++	unsigned int poll_count, i;
+ 	int ret;
+ 
+ 	trace_mhi_channel_command_start(mhi_cntrl, mhi_chan, to_state, TPS("Updating"));
+@@ -1401,6 +2075,9 @@
+ 	mhi_cntrl->runtime_get(mhi_cntrl);
+ 
+ 	reinit_completion(&mhi_chan->completion);
++	write_lock_irq(&mhi_chan->lock);
++	mhi_chan->ccs = MHI_EV_CC_INVALID;
++	write_unlock_irq(&mhi_chan->lock);
+ 	ret = mhi_send_cmd(mhi_cntrl, mhi_chan, cmd);
+ 	if (ret) {
+ 		dev_err(dev, "%d: Failed to send %s channel command\n",
+@@ -1408,9 +2085,37 @@
+ 		goto exit_channel_update;
+ 	}
+ 
+-	ret = wait_for_completion_timeout(&mhi_chan->completion,
+-				       msecs_to_jiffies(mhi_cntrl->timeout_ms));
++	if (sdx55m_sahara) {
++		poll_count = max_t(unsigned int, 1, mhi_cntrl->timeout_ms / 20);
++		ret = 0;
++		for (i = 0; i < poll_count; i++) {
++			ret = wait_for_completion_timeout(&mhi_chan->completion,
++							  msecs_to_jiffies(20));
++			__mhi_sdx55m_drain_events(mhi_cntrl);
++			if (ret || mhi_chan->ccs == MHI_EV_CC_SUCCESS)
++				break;
++		}
++	} else {
++		ret = wait_for_completion_timeout(&mhi_chan->completion,
++						  msecs_to_jiffies(mhi_cntrl->timeout_ms));
++	}
+ 	if (!ret || mhi_chan->ccs != MHI_EV_CC_SUCCESS) {
++		if (sdx55m_sahara && to_state == MHI_CH_STATE_TYPE_START) {
++			u32 chcfg = 0;
++
++			__mhi_sdx55m_drain_events(mhi_cntrl);
++			if (mhi_sdx55m_sahara_chan_running(mhi_cntrl, mhi_chan,
++							   &chcfg)) {
++				dev_warn(dev,
++					 "%d: Missing SAHARA START completion, but device channel is RUNNING (ccs 0x%x chcfg 0x%x)\n",
++					 mhi_chan->chan, mhi_chan->ccs, chcfg);
++				write_lock_irq(&mhi_chan->lock);
++				mhi_chan->ccs = MHI_EV_CC_SUCCESS;
++				write_unlock_irq(&mhi_chan->lock);
++				goto channel_update_success;
++			}
++		}
++
+ 		dev_err(dev,
+ 			"%d: Failed to receive %s channel command completion\n",
+ 			mhi_chan->chan, TO_CH_STATE_TYPE_STR(to_state));
+@@ -1418,6 +2123,7 @@
+ 		goto exit_channel_update;
+ 	}
+ 
++channel_update_success:
+ 	ret = 0;
+ 
+ 	if (to_state != MHI_CH_STATE_TYPE_RESET) {
+diff --git a/drivers/bus/mhi/host/Makefile b/drivers/bus/mhi/host/Makefile
+--- a/drivers/bus/mhi/host/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/bus/mhi/host/Makefile	2026-12-20 13:16:38.090687894 +0800
+@@ -4,3 +4,5 @@
+ 
+ obj-$(CONFIG_MHI_BUS_PCI_GENERIC) += mhi_pci_generic.o
+ mhi_pci_generic-y += pci_generic.o
++
++obj-$(CONFIG_MHI_SAHARA) += mhi_sahara.o
+diff --git a/drivers/bus/mhi/host/mhi_sahara.c b/drivers/bus/mhi/host/mhi_sahara.c
+--- a/drivers/bus/mhi/host/mhi_sahara.c	1970-01-01 07:30:00.000000000 +0730
++++ b/drivers/bus/mhi/host/mhi_sahara.c	2026-12-20 13:16:38.091687899 +0800
+@@ -0,0 +1,1166 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Minimal MHI pipe for SDX55M image loading and EFS sync.
++ *
++ * This intentionally mirrors the Android downstream mhi_uci style userspace
++ * contract more closely than the WWAN port path: a single process owns the
++ * SAHARA state machine through /dev/mhi_pipe_2 and the post-AMSS EFS sync
++ * session through /dev/mhi_pipe_10.
++ */
++#include <linux/atomic.h>
++#include <linux/bitops.h>
++#include <linux/delay.h>
++#include <linux/dma-direction.h>
++#include <linux/fs.h>
++#include <linux/jiffies.h>
++#include <linux/kernel.h>
++#include <linux/list.h>
++#include <linux/mhi.h>
++#include <linux/miscdevice.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/poll.h>
++#include <linux/slab.h>
++#include <linux/spinlock.h>
++#include <linux/string.h>
++#include <linux/uaccess.h>
++#include <linux/unaligned.h>
++#include <linux/wait.h>
++#include <linux/workqueue.h>
++
++#define MHI_SAHARA_RX_MTU		0x8000
++#define MHI_SAHARA_TX_CHUNK		MHI_SAHARA_RX_MTU
++#define MHI_SAHARA_TX_MTU		0x100000
++#define MHI_SAHARA_EVENT_POLL_MS	20
++#define MHI_SAHARA_TX_POLL_SLEEP_US	1000
++#define SAHARA_HELLO_CMD		1
++#define SAHARA_HELLO_RESP_CMD		2
++#define SAHARA_READ_DATA_CMD		3
++#define SAHARA_END_IMAGE_CMD		4
++#define SAHARA_DONE_CMD		5
++#define SAHARA_DONE_RESP_CMD		6
++#define SAHARA_MEMORY_READ_CMD		10
++#define SAHARA_SWITCH_MODE_CMD		12
++#define SAHARA_CMD_EXEC_RESP_CMD	14
++#define SAHARA_MEMORY_READ64_CMD	17
++#define SAHARA_MODE_COMMAND		3
++#define SAHARA_HELLO_RESP_LEN		48
++#define SAHARA_DONE_LEN		8
++
++static unsigned int mhi_sahara_restart_after_ul_ms;
++module_param_named(restart_after_ul_ms,
++		   mhi_sahara_restart_after_ul_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_ul_ms,
++		 "Restart SDX55M SBL SAHARA channels after successful UL completion, disabled by default");
++
++static unsigned int mhi_sahara_restart_after_hello_resp_ms;
++module_param_named(restart_after_hello_resp_ms,
++		   mhi_sahara_restart_after_hello_resp_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_hello_resp_ms,
++		 "Override diagnostic restart delay after SAHARA HELLO_RESP UL completions");
++
++static unsigned int mhi_sahara_restart_after_first_hello_resp_ms;
++module_param_named(restart_after_first_hello_resp_ms,
++		   mhi_sahara_restart_after_first_hello_resp_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_first_hello_resp_ms,
++		 "Override diagnostic restart delay after the first SAHARA HELLO_RESP UL completion in an open");
++
++static unsigned int mhi_sahara_restart_after_next_hello_resp_ms;
++module_param_named(restart_after_next_hello_resp_ms,
++		   mhi_sahara_restart_after_next_hello_resp_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_next_hello_resp_ms,
++		 "Override diagnostic restart delay after later SAHARA HELLO_RESP UL completions in an open");
++
++static unsigned int mhi_sahara_restart_after_command_hello_resp_ms;
++module_param_named(restart_after_command_hello_resp_ms,
++		   mhi_sahara_restart_after_command_hello_resp_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_command_hello_resp_ms,
++		 "Override diagnostic restart delay after SAHARA HELLO_RESP mode=3 command-mode completions");
++
++static unsigned int mhi_sahara_restart_after_done_ms;
++module_param_named(restart_after_done_ms,
++		   mhi_sahara_restart_after_done_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_done_ms,
++		 "Override diagnostic restart delay after SAHARA DONE UL completions");
++
++static unsigned int mhi_sahara_restart_after_switch_ms;
++module_param_named(restart_after_switch_ms,
++		   mhi_sahara_restart_after_switch_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_switch_ms,
++		 "Override diagnostic restart delay after SAHARA CMD_SWITCH_MODE UL completions");
++
++static unsigned int mhi_sahara_restart_after_data_ms;
++module_param_named(restart_after_data_ms,
++		   mhi_sahara_restart_after_data_ms, uint, 0644);
++MODULE_PARM_DESC(restart_after_data_ms,
++		 "Override diagnostic restart delay after SAHARA image data UL completions");
++
++static bool mhi_sahara_restart_resync_db;
++module_param_named(restart_resync_db, mhi_sahara_restart_resync_db, bool, 0644);
++MODULE_PARM_DESC(restart_resync_db,
++		 "Resync SDX55M SBL SAHARA cached doorbells after diagnostic restart");
++
++static bool mhi_sahara_restart_periodic;
++module_param_named(restart_periodic, mhi_sahara_restart_periodic, bool, 0644);
++MODULE_PARM_DESC(restart_periodic,
++		 "Keep repeating SDX55M SBL SAHARA full channel restarts while idle, disabled by default");
++
++static bool mhi_sahara_restart_control_only;
++module_param_named(restart_control_only, mhi_sahara_restart_control_only, bool, 0644);
++MODULE_PARM_DESC(restart_control_only,
++		 "Only schedule global diagnostic restarts after SAHARA control packets");
++
++static bool mhi_sahara_restart_idle_only;
++module_param_named(restart_idle_only, mhi_sahara_restart_idle_only, bool, 0644);
++MODULE_PARM_DESC(restart_idle_only,
++		 "Only schedule diagnostic restarts if no valid SAHARA DL packet arrived after the UL was queued");
++
++static bool mhi_sahara_cancel_restart_on_hello = true;
++module_param_named(cancel_restart_on_hello,
++		   mhi_sahara_cancel_restart_on_hello, bool, 0644);
++MODULE_PARM_DESC(cancel_restart_on_hello,
++		 "Cancel pending diagnostic restarts when a SAHARA HELLO DL packet arrives");
++
++static bool mhi_sahara_cancel_restart_on_done_resp = true;
++module_param_named(cancel_restart_on_done_resp,
++		   mhi_sahara_cancel_restart_on_done_resp, bool, 0644);
++MODULE_PARM_DESC(cancel_restart_on_done_resp,
++		 "Cancel pending diagnostic restarts when a SAHARA DONE_RESP DL packet arrives");
++
++static bool mhi_sahara_unprepare_on_close;
++module_param_named(unprepare_on_close, mhi_sahara_unprepare_on_close, bool, 0644);
++MODULE_PARM_DESC(unprepare_on_close,
++		 "Unprepare SAHARA channels on last close instead of keeping the Android-like pipe lifecycle");
++
++static unsigned int mhi_sahara_post_write_poll_ms = 50;
++module_param_named(post_write_poll_ms,
++		   mhi_sahara_post_write_poll_ms, uint, 0644);
++MODULE_PARM_DESC(post_write_poll_ms,
++		 "Poll SDX55M SBL event rings after each userspace write until queued TX completions are observed");
++
++enum mhi_sahara_flags {
++	MHI_SAHARA_OPEN,
++	MHI_SAHARA_PREPARED,
++	MHI_SAHARA_RX_REFILL,
++	MHI_SAHARA_REMOVING,
++};
++
++struct mhi_sahara_buf {
++	struct list_head node;
++	size_t len;
++	size_t pos;
++	bool restart_after_completion;
++	unsigned int restart_delay_ms;
++	u32 cmd;
++	unsigned int rx_seq;
++	u8 data[];
++};
++
++struct mhi_sahara_dev {
++	struct mhi_device *mhi_dev;
++	struct miscdevice miscdev;
++	bool is_sahara;
++
++	unsigned long flags;
++	/* Protects open, prepare, restart, and remove state transitions. */
++	struct mutex state_lock;
++	/* Serializes userspace reads against ready-queue purges. */
++	struct mutex read_lock;
++	/* Serializes userspace writes and MHI TX queue-full waiting. */
++	struct mutex tx_lock;
++
++	/* Protects rx_ready, rx_ready_count, and rx_budget. */
++	spinlock_t rx_lock;
++	struct list_head rx_ready;
++	unsigned int rx_ready_count;
++	unsigned int rx_budget;
++	size_t raw_rx_remaining;
++	atomic_t rx_seq;
++	atomic_t tx_seq;
++	unsigned int hello_resp_count;
++	wait_queue_head_t read_wq;
++	wait_queue_head_t write_wq;
++
++	struct work_struct rx_refill;
++	struct delayed_work event_poll;
++	struct delayed_work sahara_restart;
++};
++
++static struct mhi_sahara_dev *mhi_sahara_dump_dev;
++static DEFINE_MUTEX(mhi_sahara_dump_lock);
++
++static void mhi_sahara_refill_work(struct work_struct *work);
++
++static bool mhi_sahara_tx_done(struct mhi_sahara_dev *sahara,
++			       unsigned int target_seq)
++{
++	return (int)(atomic_read(&sahara->tx_seq) - target_seq) >= 0;
++}
++
++static struct mhi_sahara_buf *mhi_sahara_buf_from_data(void *data)
++{
++	return (struct mhi_sahara_buf *)((u8 *)data -
++					offsetof(struct mhi_sahara_buf, data));
++}
++
++static const char *mhi_sdx55m_pipe_name(struct mhi_device *mhi_dev)
++{
++	if (!mhi_dev->name)
++		return NULL;
++	if (!strcmp(mhi_dev->name, "SAHARA"))
++		return "mhi_pipe_2";
++	if (!strcmp(mhi_dev->name, "EFS"))
++		return "mhi_pipe_10";
++	if (!strcmp(mhi_dev->name, "BL"))
++		return "mhi_pipe_25";
++
++	return NULL;
++}
++
++static bool mhi_sahara_is_sdx55m(struct mhi_sahara_dev *sahara)
++{
++	struct mhi_controller *cntrl = sahara->mhi_dev->mhi_cntrl;
++
++	return cntrl->name && !strcmp(cntrl->name, "qcom-sdx55m") &&
++	       mhi_sdx55m_pipe_name(sahara->mhi_dev);
++}
++
++static bool mhi_sahara_rx_valid(const struct mhi_sahara_buf *buf, size_t len)
++{
++	u32 cmd, pkt_len;
++
++	if (len < 8)
++		return false;
++
++	cmd = get_unaligned_le32(buf->data);
++	pkt_len = get_unaligned_le32(buf->data + 4);
++
++	return cmd && pkt_len >= 8 && pkt_len <= len;
++}
++
++enum mhi_sahara_tx_kind {
++	MHI_SAHARA_TX_DATA,
++	MHI_SAHARA_TX_HELLO_RESP,
++	MHI_SAHARA_TX_DONE,
++	MHI_SAHARA_TX_OTHER_CONTROL,
++};
++
++static enum mhi_sahara_tx_kind
++mhi_sahara_tx_kind(const struct mhi_sahara_buf *buf, size_t len, u32 *cmd)
++{
++	u32 pkt_len;
++
++	*cmd = 0;
++	if (len < 8)
++		return MHI_SAHARA_TX_DATA;
++
++	*cmd = get_unaligned_le32(buf->data);
++	pkt_len = get_unaligned_le32(buf->data + 4);
++
++	if (*cmd == SAHARA_HELLO_RESP_CMD && len == SAHARA_HELLO_RESP_LEN &&
++	    pkt_len == SAHARA_HELLO_RESP_LEN)
++		return MHI_SAHARA_TX_HELLO_RESP;
++
++	if (*cmd == SAHARA_DONE_CMD && len == SAHARA_DONE_LEN &&
++	    pkt_len == SAHARA_DONE_LEN)
++		return MHI_SAHARA_TX_DONE;
++
++	if (*cmd && pkt_len >= 8 && pkt_len == len)
++		return MHI_SAHARA_TX_OTHER_CONTROL;
++
++	return MHI_SAHARA_TX_DATA;
++}
++
++static size_t
++mhi_sahara_tx_raw_rx_len(const struct mhi_sahara_buf *buf, size_t len)
++{
++	u64 raw_len;
++	u32 cmd, pkt_len;
++
++	if (len < 8)
++		return 0;
++
++	cmd = get_unaligned_le32(buf->data);
++	pkt_len = get_unaligned_le32(buf->data + 4);
++
++	if (cmd == SAHARA_MEMORY_READ_CMD && len == 16 && pkt_len == 16)
++		return get_unaligned_le32(buf->data + 12);
++
++	if (cmd != SAHARA_MEMORY_READ64_CMD || len != 24 || pkt_len != 24)
++		return 0;
++
++	raw_len = get_unaligned_le64(buf->data + 16);
++	if (raw_len > SIZE_MAX)
++		return 0;
++
++	return raw_len;
++}
++
++static unsigned int
++mhi_sahara_hello_restart_delay(struct mhi_sahara_dev *sahara,
++			       const struct mhi_sahara_buf *buf)
++{
++	u32 mode;
++
++	sahara->hello_resp_count++;
++
++	mode = get_unaligned_le32(buf->data + 20);
++	if (mode == SAHARA_MODE_COMMAND &&
++	    mhi_sahara_restart_after_command_hello_resp_ms)
++		return mhi_sahara_restart_after_command_hello_resp_ms;
++
++	if (sahara->hello_resp_count == 1 &&
++	    mhi_sahara_restart_after_first_hello_resp_ms)
++		return mhi_sahara_restart_after_first_hello_resp_ms;
++
++	if (sahara->hello_resp_count > 1 &&
++	    mhi_sahara_restart_after_next_hello_resp_ms)
++		return mhi_sahara_restart_after_next_hello_resp_ms;
++
++	if (mhi_sahara_restart_after_hello_resp_ms)
++		return mhi_sahara_restart_after_hello_resp_ms;
++
++	return mhi_sahara_restart_after_ul_ms;
++}
++
++static unsigned int
++mhi_sahara_tx_restart_delay(struct mhi_sahara_dev *sahara,
++			    const struct mhi_sahara_buf *buf, size_t len, u32 *cmd)
++{
++	bool typed_restart;
++
++	if (!sahara->is_sahara)
++		return 0;
++
++	switch (mhi_sahara_tx_kind(buf, len, cmd)) {
++	case MHI_SAHARA_TX_HELLO_RESP:
++		return mhi_sahara_hello_restart_delay(sahara, buf);
++	case MHI_SAHARA_TX_DONE:
++		if (mhi_sahara_restart_after_done_ms)
++			return mhi_sahara_restart_after_done_ms;
++		return mhi_sahara_restart_after_ul_ms;
++	case MHI_SAHARA_TX_DATA:
++		if (mhi_sahara_restart_after_data_ms)
++			return mhi_sahara_restart_after_data_ms;
++		if (mhi_sahara_restart_control_only)
++			return 0;
++		return mhi_sahara_restart_after_ul_ms;
++	case MHI_SAHARA_TX_OTHER_CONTROL:
++		if (*cmd == SAHARA_SWITCH_MODE_CMD &&
++		    mhi_sahara_restart_after_switch_ms)
++			return mhi_sahara_restart_after_switch_ms;
++		typed_restart = mhi_sahara_restart_after_hello_resp_ms ||
++				mhi_sahara_restart_after_first_hello_resp_ms ||
++				mhi_sahara_restart_after_next_hello_resp_ms ||
++				mhi_sahara_restart_after_command_hello_resp_ms ||
++				mhi_sahara_restart_after_switch_ms ||
++				mhi_sahara_restart_after_done_ms ||
++				mhi_sahara_restart_after_data_ms;
++		if (typed_restart || mhi_sahara_restart_control_only)
++			return 0;
++		return mhi_sahara_restart_after_ul_ms;
++	}
++
++	return 0;
++}
++
++static void mhi_sahara_purge_ready(struct mhi_sahara_dev *sahara)
++{
++	struct mhi_sahara_buf *buf, *tmp;
++	unsigned long flags;
++
++	mutex_lock(&sahara->read_lock);
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	list_for_each_entry_safe(buf, tmp, &sahara->rx_ready, node) {
++		list_del(&buf->node);
++		kfree(buf);
++	}
++	sahara->rx_ready_count = 0;
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++	mutex_unlock(&sahara->read_lock);
++}
++
++static bool mhi_sahara_has_ready(struct mhi_sahara_dev *sahara)
++{
++	unsigned long flags;
++	bool ready;
++
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	ready = !list_empty(&sahara->rx_ready);
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++
++	return ready;
++}
++
++static bool mhi_sahara_read_wake(struct mhi_sahara_dev *sahara)
++{
++	return mhi_sahara_has_ready(sahara) ||
++	       !test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	       test_bit(MHI_SAHARA_REMOVING, &sahara->flags);
++}
++
++static bool mhi_sahara_write_wake(struct mhi_sahara_dev *sahara)
++{
++	return !mhi_queue_is_full(sahara->mhi_dev, DMA_TO_DEVICE) ||
++	       !test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	       test_bit(MHI_SAHARA_REMOVING, &sahara->flags);
++}
++
++static void mhi_sahara_rx_budget_inc(struct mhi_sahara_dev *sahara)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	sahara->rx_budget++;
++	if (test_bit(MHI_SAHARA_RX_REFILL, &sahara->flags))
++		schedule_work(&sahara->rx_refill);
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++}
++
++static bool mhi_sahara_rx_budget_dec(struct mhi_sahara_dev *sahara)
++{
++	unsigned long flags;
++	bool ret = false;
++
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	if (sahara->rx_budget && test_bit(MHI_SAHARA_RX_REFILL, &sahara->flags)) {
++		sahara->rx_budget--;
++		ret = true;
++	}
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++
++	return ret;
++}
++
++static void mhi_sahara_event_poll_work(struct work_struct *work)
++{
++	struct mhi_sahara_dev *sahara;
++
++	sahara = container_of(to_delayed_work(work), struct mhi_sahara_dev,
++			      event_poll);
++
++	if (!test_bit(MHI_SAHARA_RX_REFILL, &sahara->flags))
++		return;
++
++	mhi_sdx55m_drain_events(sahara->mhi_dev);
++	schedule_delayed_work(&sahara->event_poll,
++			      msecs_to_jiffies(MHI_SAHARA_EVENT_POLL_MS));
++}
++
++static void mhi_sahara_poll_tx_completions(struct mhi_sahara_dev *sahara,
++					   unsigned int target_seq)
++{
++	struct mhi_device *mhi_dev = sahara->mhi_dev;
++	unsigned long deadline;
++
++	if (!mhi_sahara_post_write_poll_ms)
++		return;
++
++	deadline = jiffies + msecs_to_jiffies(mhi_sahara_post_write_poll_ms);
++	do {
++		mhi_sdx55m_drain_events(mhi_dev);
++		if (mhi_sahara_tx_done(sahara, target_seq))
++			return;
++		if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++		    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++			return;
++		usleep_range(MHI_SAHARA_TX_POLL_SLEEP_US,
++			     MHI_SAHARA_TX_POLL_SLEEP_US * 2);
++	} while (time_before(jiffies, deadline));
++
++	mhi_sdx55m_drain_events(mhi_dev);
++	if (!mhi_sahara_tx_done(sahara, target_seq))
++		dev_warn_ratelimited(&mhi_dev->dev,
++				     "Timed out polling SDX55M SAHARA TX completions seq=%d target=%u\n",
++				     atomic_read(&sahara->tx_seq), target_seq);
++}
++
++static void mhi_sahara_refill_work(struct work_struct *work)
++{
++	struct mhi_sahara_dev *sahara;
++	struct mhi_device *mhi_dev;
++
++	sahara = container_of(work, struct mhi_sahara_dev, rx_refill);
++	mhi_dev = sahara->mhi_dev;
++
++	while (mhi_sahara_rx_budget_dec(sahara)) {
++		struct mhi_sahara_buf *buf;
++		int ret;
++
++		buf = kzalloc(struct_size(buf, data, MHI_SAHARA_RX_MTU),
++			      GFP_KERNEL);
++		if (!buf) {
++			mhi_sahara_rx_budget_inc(sahara);
++			break;
++		}
++
++		ret = mhi_queue_buf(mhi_dev, DMA_FROM_DEVICE, buf->data,
++				    MHI_SAHARA_RX_MTU, MHI_EOT);
++		if (ret) {
++			dev_err(&mhi_dev->dev, "Failed to queue SAHARA RX buffer: %d\n",
++				ret);
++			kfree(buf);
++			mhi_sahara_rx_budget_inc(sahara);
++			break;
++		}
++
++		mhi_sdx55m_drain_events(mhi_dev);
++	}
++}
++
++static int mhi_sahara_prepare_locked(struct mhi_sahara_dev *sahara)
++{
++	int ret;
++
++	if (test_bit(MHI_SAHARA_PREPARED, &sahara->flags))
++		return 0;
++
++	ret = mhi_prepare_for_transfer(sahara->mhi_dev);
++	if (ret)
++		return ret;
++
++	set_bit(MHI_SAHARA_PREPARED, &sahara->flags);
++	return 0;
++}
++
++static void mhi_sahara_start_rx(struct mhi_sahara_dev *sahara)
++{
++	unsigned long flags;
++
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	sahara->rx_budget = mhi_get_free_desc_count(sahara->mhi_dev,
++						    DMA_FROM_DEVICE);
++	set_bit(MHI_SAHARA_RX_REFILL, &sahara->flags);
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++
++	mhi_sahara_refill_work(&sahara->rx_refill);
++	schedule_delayed_work(&sahara->event_poll,
++			      msecs_to_jiffies(MHI_SAHARA_EVENT_POLL_MS));
++}
++
++static void mhi_sahara_stop_rx(struct mhi_sahara_dev *sahara)
++{
++	clear_bit(MHI_SAHARA_RX_REFILL, &sahara->flags);
++	cancel_delayed_work_sync(&sahara->sahara_restart);
++	cancel_delayed_work_sync(&sahara->event_poll);
++	cancel_work_sync(&sahara->rx_refill);
++}
++
++static void mhi_sahara_restart_work(struct work_struct *work)
++{
++	struct mhi_sahara_dev *sahara;
++	struct mhi_device *mhi_dev;
++	int ret;
++
++	sahara = container_of(to_delayed_work(work), struct mhi_sahara_dev,
++			      sahara_restart);
++	mhi_dev = sahara->mhi_dev;
++
++	if (!sahara->is_sahara)
++		return;
++
++	if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	    !test_bit(MHI_SAHARA_RX_REFILL, &sahara->flags) ||
++	    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++		return;
++
++	mutex_lock(&sahara->state_lock);
++	if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++		goto out_unlock;
++
++	clear_bit(MHI_SAHARA_RX_REFILL, &sahara->flags);
++	cancel_delayed_work_sync(&sahara->event_poll);
++	cancel_work_sync(&sahara->rx_refill);
++
++	dev_info(&mhi_dev->dev,
++		 "Restarting SDX55M SAHARA pipe channels after UL completion\n");
++	mhi_unprepare_from_transfer(mhi_dev);
++	clear_bit(MHI_SAHARA_PREPARED, &sahara->flags);
++
++	ret = mhi_sahara_prepare_locked(sahara);
++	if (ret) {
++		dev_err(&mhi_dev->dev,
++			"Failed to restart SDX55M SAHARA pipe channels: %d\n",
++			ret);
++		goto out_unlock;
++	}
++
++	if (mhi_sahara_restart_resync_db)
++		mhi_sdx55m_resync_sahara_doorbells(mhi_dev);
++
++	sahara->raw_rx_remaining = 0;
++	mhi_sahara_start_rx(sahara);
++
++		if (mhi_sahara_restart_periodic &&
++		    mhi_sahara_restart_after_ul_ms) {
++			dev_info(&mhi_dev->dev,
++				 "Re-scheduling periodic SDX55M SAHARA pipe restart delay_ms=%u\n",
++				 mhi_sahara_restart_after_ul_ms);
++		mod_delayed_work(system_wq, &sahara->sahara_restart,
++				 msecs_to_jiffies(mhi_sahara_restart_after_ul_ms));
++	}
++
++out_unlock:
++	mutex_unlock(&sahara->state_lock);
++}
++
++static int mhi_sahara_open(struct inode *inode, struct file *file)
++{
++	struct miscdevice *miscdev = file->private_data;
++	struct mhi_sahara_dev *sahara;
++	int ret;
++
++	sahara = container_of(miscdev, struct mhi_sahara_dev, miscdev);
++
++	mutex_lock(&sahara->state_lock);
++	if (test_bit(MHI_SAHARA_REMOVING, &sahara->flags)) {
++		ret = -ENODEV;
++		goto out_unlock;
++	}
++	if (test_and_set_bit(MHI_SAHARA_OPEN, &sahara->flags)) {
++		ret = -EBUSY;
++		goto out_unlock;
++	}
++
++	mhi_sahara_purge_ready(sahara);
++
++	ret = mhi_sahara_prepare_locked(sahara);
++	if (ret) {
++		clear_bit(MHI_SAHARA_OPEN, &sahara->flags);
++		goto out_unlock;
++	}
++
++	sahara->raw_rx_remaining = 0;
++	sahara->hello_resp_count = 0;
++	file->private_data = sahara;
++	mhi_sahara_start_rx(sahara);
++	ret = 0;
++
++out_unlock:
++	mutex_unlock(&sahara->state_lock);
++	return ret;
++}
++
++static int mhi_sahara_release(struct inode *inode, struct file *file)
++{
++	struct mhi_sahara_dev *sahara = file->private_data;
++
++	clear_bit(MHI_SAHARA_OPEN, &sahara->flags);
++	mhi_sahara_stop_rx(sahara);
++	wake_up_interruptible(&sahara->read_wq);
++	wake_up_interruptible(&sahara->write_wq);
++
++	mutex_lock(&sahara->state_lock);
++	mhi_sahara_purge_ready(sahara);
++	if (mhi_sahara_unprepare_on_close &&
++	    test_bit(MHI_SAHARA_PREPARED, &sahara->flags)) {
++		mhi_unprepare_from_transfer(sahara->mhi_dev);
++		clear_bit(MHI_SAHARA_PREPARED, &sahara->flags);
++	}
++	mutex_unlock(&sahara->state_lock);
++
++	return 0;
++}
++
++static ssize_t mhi_sahara_read(struct file *file, char __user *buf,
++			       size_t count, loff_t *ppos)
++{
++	struct mhi_sahara_dev *sahara = file->private_data;
++	struct mhi_sahara_buf *rxbuf;
++	unsigned long flags;
++	size_t copied, avail;
++	int ret;
++
++	if (!count)
++		return 0;
++
++	for (;;) {
++		if (mutex_lock_interruptible(&sahara->read_lock))
++			return -ERESTARTSYS;
++
++		spin_lock_irqsave(&sahara->rx_lock, flags);
++		if (!list_empty(&sahara->rx_ready)) {
++			rxbuf = list_first_entry(&sahara->rx_ready,
++						 struct mhi_sahara_buf, node);
++			spin_unlock_irqrestore(&sahara->rx_lock, flags);
++			break;
++		}
++		spin_unlock_irqrestore(&sahara->rx_lock, flags);
++		mutex_unlock(&sahara->read_lock);
++
++		if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++		    test_bit(MHI_SAHARA_REMOVING, &sahara->flags)) {
++			return -EIO;
++		}
++
++		if (file->f_flags & O_NONBLOCK)
++			return -EAGAIN;
++
++		ret = wait_event_interruptible(sahara->read_wq,
++					       mhi_sahara_read_wake(sahara));
++		if (ret)
++			return ret;
++	}
++
++	avail = rxbuf->len - rxbuf->pos;
++	copied = min(count, avail);
++	if (copy_to_user(buf, rxbuf->data + rxbuf->pos, copied)) {
++		ret = -EFAULT;
++		goto out_unlock;
++	}
++
++	rxbuf->pos += copied;
++	if (rxbuf->pos == rxbuf->len) {
++		spin_lock_irqsave(&sahara->rx_lock, flags);
++		list_del(&rxbuf->node);
++		sahara->rx_ready_count--;
++		spin_unlock_irqrestore(&sahara->rx_lock, flags);
++		kfree(rxbuf);
++	}
++
++	ret = copied;
++
++out_unlock:
++	mutex_unlock(&sahara->read_lock);
++	return ret;
++}
++
++static ssize_t mhi_sahara_write(struct file *file, const char __user *buf,
++				size_t count, loff_t *ppos)
++{
++	struct mhi_sahara_dev *sahara = file->private_data;
++	unsigned int restart_delay_ms = 0;
++	u32 restart_cmd = 0;
++	unsigned int tx_start_seq;
++	unsigned int tx_queued = 0;
++	size_t queued = 0;
++	int ret;
++
++	if (!count)
++		return 0;
++	if (count > MHI_SAHARA_TX_MTU)
++		return -EMSGSIZE;
++	if (!sahara->mhi_dev->ul_chan)
++		return -EINVAL;
++	if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++		return -EIO;
++
++	if (mutex_lock_interruptible(&sahara->tx_lock))
++		return -ERESTARTSYS;
++
++	tx_start_seq = atomic_read(&sahara->tx_seq);
++
++	while (queued < count) {
++		struct mhi_sahara_buf *txbuf;
++		enum mhi_flags flags;
++		size_t raw_rx_len = 0;
++		size_t chunk;
++		bool last;
++
++		while (mhi_queue_is_full(sahara->mhi_dev, DMA_TO_DEVICE)) {
++			if (file->f_flags & O_NONBLOCK) {
++				ret = queued ? queued : -EAGAIN;
++				goto out_unlock;
++			}
++
++			ret = wait_event_interruptible(sahara->write_wq,
++						       mhi_sahara_write_wake(sahara));
++			if (ret) {
++				if (queued)
++					ret = queued;
++				goto out_unlock;
++			}
++			if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++			    test_bit(MHI_SAHARA_REMOVING, &sahara->flags)) {
++				ret = queued ? queued : -EIO;
++				goto out_unlock;
++			}
++		}
++
++		chunk = min_t(size_t, count - queued, MHI_SAHARA_TX_CHUNK);
++		last = queued + chunk == count;
++
++		txbuf = kzalloc(struct_size(txbuf, data, chunk), GFP_KERNEL);
++		if (!txbuf) {
++			ret = queued ? queued : -ENOMEM;
++			goto out_unlock;
++		}
++		txbuf->len = chunk;
++		txbuf->rx_seq = atomic_read(&sahara->rx_seq);
++
++		if (copy_from_user(txbuf->data, buf + queued, chunk)) {
++			kfree(txbuf);
++			ret = queued ? queued : -EFAULT;
++			goto out_unlock;
++		}
++
++		if (!queued) {
++			raw_rx_len = mhi_sahara_tx_raw_rx_len(txbuf, chunk);
++			if (raw_rx_len) {
++				sahara->raw_rx_remaining = raw_rx_len;
++				dev_dbg(&sahara->mhi_dev->dev,
++					"Expecting SAHARA raw memory DL bytes=%zu\n",
++					raw_rx_len);
++			}
++			restart_delay_ms =
++				mhi_sahara_tx_restart_delay(sahara, txbuf,
++							    chunk,
++							    &restart_cmd);
++		}
++		if (last) {
++			txbuf->cmd = restart_cmd;
++			txbuf->restart_delay_ms = restart_delay_ms;
++			txbuf->restart_after_completion = restart_delay_ms != 0;
++		}
++
++		flags = last ? MHI_EOT : MHI_CHAIN;
++		ret = mhi_queue_buf(sahara->mhi_dev, DMA_TO_DEVICE,
++				    txbuf->data, txbuf->len, flags);
++		if (ret) {
++			if (raw_rx_len)
++				sahara->raw_rx_remaining = 0;
++			kfree(txbuf);
++			ret = queued ? queued : ret;
++			goto out_unlock;
++		}
++
++		queued += chunk;
++		tx_queued++;
++		mhi_sdx55m_drain_events(sahara->mhi_dev);
++	}
++
++	mhi_sahara_poll_tx_completions(sahara, tx_start_seq + tx_queued);
++
++	/*
++	 * The SDX55M SBL often does not pick up a queued UL TRE from the plain
++	 * doorbell write: the TRE stays unconsumed and the SBL never answers.
++	 * Re-ring the SAHARA channel doorbells (and drain the event rings) once
++	 * before giving up, which is what the downstream mhi_uci cadence does.
++	 */
++	if (sahara->is_sahara &&
++	    !mhi_sahara_tx_done(sahara, tx_start_seq + tx_queued)) {
++		dev_info(&sahara->mhi_dev->dev,
++			 "no TX completion for %u TRE(s), re-ringing SAHARA doorbells\n",
++			 tx_queued);
++		mhi_sdx55m_kick_sahara_doorbells(sahara->mhi_dev);
++		mhi_sahara_poll_tx_completions(sahara, tx_start_seq + tx_queued);
++	}
++
++	ret = count;
++
++out_unlock:
++	mutex_unlock(&sahara->tx_lock);
++	return ret;
++}
++
++static __poll_t mhi_sahara_poll(struct file *file, poll_table *wait)
++{
++	struct mhi_sahara_dev *sahara = file->private_data;
++	__poll_t mask = 0;
++
++	poll_wait(file, &sahara->read_wq, wait);
++	poll_wait(file, &sahara->write_wq, wait);
++
++	if (mhi_sahara_has_ready(sahara))
++		mask |= EPOLLIN | EPOLLRDNORM;
++	if (test_bit(MHI_SAHARA_OPEN, &sahara->flags) &&
++	    !test_bit(MHI_SAHARA_REMOVING, &sahara->flags) &&
++	    !mhi_queue_is_full(sahara->mhi_dev, DMA_TO_DEVICE))
++		mask |= EPOLLOUT | EPOLLWRNORM;
++	if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++		mask |= EPOLLHUP;
++
++	return mask;
++}
++
++static const struct file_operations mhi_sahara_fops = {
++	.owner = THIS_MODULE,
++	.open = mhi_sahara_open,
++	.release = mhi_sahara_release,
++	.read = mhi_sahara_read,
++	.write = mhi_sahara_write,
++	.poll = mhi_sahara_poll,
++	.llseek = noop_llseek,
++};
++
++static int mhi_sahara_dump_set(const char *val, const struct kernel_param *kp)
++{
++	struct mhi_sahara_dev *sahara;
++	bool trigger;
++	int ret;
++
++	ret = kstrtobool(val, &trigger);
++	if (ret)
++		return ret;
++	if (!trigger)
++		return 0;
++
++	mutex_lock(&mhi_sahara_dump_lock);
++	sahara = mhi_sahara_dump_dev;
++	if (sahara)
++		mhi_sdx55m_dump_sahara_state(sahara->mhi_dev);
++	mutex_unlock(&mhi_sahara_dump_lock);
++
++	return sahara ? 0 : -ENODEV;
++}
++
++static const struct kernel_param_ops mhi_sahara_dump_ops = {
++	.set = mhi_sahara_dump_set,
++};
++module_param_cb(dump, &mhi_sahara_dump_ops, NULL, 0200);
++MODULE_PARM_DESC(dump,
++		 "Write 1 to dump SDX55M SBL SAHARA channel/event-ring state to dmesg");
++
++static void mhi_sahara_ul_xfer_cb(struct mhi_device *mhi_dev,
++				  struct mhi_result *result)
++{
++	struct mhi_sahara_dev *sahara = dev_get_drvdata(&mhi_dev->dev);
++	struct mhi_sahara_buf *txbuf;
++	bool schedule_restart;
++	unsigned int restart_delay_ms;
++	unsigned int rx_seq;
++	u32 cmd;
++
++	txbuf = mhi_sahara_buf_from_data(result->buf_addr);
++	schedule_restart = txbuf->restart_after_completion;
++	restart_delay_ms = txbuf->restart_delay_ms;
++	rx_seq = txbuf->rx_seq;
++	cmd = txbuf->cmd;
++	kfree(txbuf);
++	atomic_inc(&sahara->tx_seq);
++	wake_up_interruptible(&sahara->write_wq);
++	dev_info(&mhi_dev->dev, "%s: UL complete len=%zu status=%d\n",
++		 mhi_dev->name, result->bytes_xferd,
++		 result->transaction_status);
++
++	if (!sahara->is_sahara)
++		return;
++
++	if (mhi_sahara_restart_idle_only &&
++	    atomic_read(&sahara->rx_seq) != rx_seq)
++		schedule_restart = false;
++
++	if (!result->transaction_status && schedule_restart && restart_delay_ms &&
++	    test_bit(MHI_SAHARA_OPEN, &sahara->flags) &&
++	    test_bit(MHI_SAHARA_RX_REFILL, &sahara->flags)) {
++		dev_info(&mhi_dev->dev,
++			 "Scheduling SDX55M SAHARA pipe restart after UL cmd=%u delay_ms=%u\n",
++			 cmd, restart_delay_ms);
++		mod_delayed_work(system_wq, &sahara->sahara_restart,
++				 msecs_to_jiffies(restart_delay_ms));
++	}
++}
++
++static void mhi_sahara_dl_xfer_cb(struct mhi_device *mhi_dev,
++				  struct mhi_result *result)
++{
++	struct mhi_sahara_dev *sahara = dev_get_drvdata(&mhi_dev->dev);
++	struct mhi_sahara_buf *rxbuf;
++	unsigned long flags;
++	bool raw_rx = false;
++	u32 cmd;
++
++	rxbuf = mhi_sahara_buf_from_data(result->buf_addr);
++	rxbuf->len = result->bytes_xferd;
++	rxbuf->pos = 0;
++
++	if (result->transaction_status &&
++	    result->transaction_status != -EOVERFLOW)
++		goto drop;
++
++	if (!test_bit(MHI_SAHARA_OPEN, &sahara->flags) ||
++	    test_bit(MHI_SAHARA_REMOVING, &sahara->flags))
++		goto drop;
++
++	if (sahara->raw_rx_remaining) {
++		size_t raw_len = min_t(size_t, rxbuf->len,
++				       sahara->raw_rx_remaining);
++
++		raw_rx = true;
++		cmd = 0;
++		sahara->raw_rx_remaining -= raw_len;
++		if (raw_len != rxbuf->len) {
++			dev_dbg(&mhi_dev->dev,
++				"Trimming SAHARA raw command DL len=%zu expected=%zu\n",
++				rxbuf->len, raw_len);
++			rxbuf->len = raw_len;
++		}
++		if (!rxbuf->len)
++			goto drop_refill;
++		goto accept;
++	}
++
++	/* Only the SAHARA channel carries the fixed command protocol; the BL
++	 * boot log and the EFS memory-dump stream are opaque byte streams. */
++	if (sahara->is_sahara && !mhi_sahara_rx_valid(rxbuf, rxbuf->len)) {
++		dev_dbg(&mhi_dev->dev,
++			"Dropping invalid SAHARA pipe DL packet len=%zu status=%d\n",
++			rxbuf->len, result->transaction_status);
++		goto drop_refill;
++	}
++
++	cmd = get_unaligned_le32(rxbuf->data);
++	if (cmd == SAHARA_CMD_EXEC_RESP_CMD && rxbuf->len >= 16) {
++		sahara->raw_rx_remaining = get_unaligned_le32(rxbuf->data + 12);
++		if (sahara->raw_rx_remaining)
++			dev_dbg(&mhi_dev->dev,
++				"Expecting SAHARA raw command DL bytes=%zu\n",
++				sahara->raw_rx_remaining);
++	}
++
++accept:
++	dev_info(&mhi_dev->dev, "%s: DL packet len=%zu status=%d cmd=%u%s\n",
++		 mhi_dev->name, rxbuf->len, result->transaction_status, cmd,
++		 raw_rx ? " (raw)" : "");
++	atomic_inc(&sahara->rx_seq);
++
++	if ((cmd != SAHARA_HELLO_CMD || mhi_sahara_cancel_restart_on_hello) &&
++	    (cmd != SAHARA_DONE_RESP_CMD ||
++	     mhi_sahara_cancel_restart_on_done_resp) &&
++	    cancel_delayed_work(&sahara->sahara_restart))
++		dev_info(&mhi_dev->dev,
++			 "Canceled pending SDX55M SAHARA pipe restart after DL packet\n");
++
++	if (raw_rx)
++		dev_dbg(&mhi_dev->dev,
++			"Forwarding SAHARA raw command DL len=%zu remaining=%zu\n",
++			rxbuf->len, sahara->raw_rx_remaining);
++
++	spin_lock_irqsave(&sahara->rx_lock, flags);
++	list_add_tail(&rxbuf->node, &sahara->rx_ready);
++	sahara->rx_ready_count++;
++	spin_unlock_irqrestore(&sahara->rx_lock, flags);
++
++	wake_up_interruptible(&sahara->read_wq);
++	mhi_sahara_rx_budget_inc(sahara);
++	return;
++
++drop_refill:
++	dev_info(&mhi_dev->dev, "%s: DL drop len=%zu status=%d\n",
++		 mhi_dev->name, rxbuf->len, result->transaction_status);
++	kfree(rxbuf);
++	mhi_sahara_rx_budget_inc(sahara);
++	return;
++
++drop:
++	dev_info(&mhi_dev->dev, "%s: DL discard len=%zu status=%d\n",
++		 mhi_dev->name, rxbuf->len, result->transaction_status);
++	kfree(rxbuf);
++}
++
++static int mhi_sahara_probe(struct mhi_device *mhi_dev,
++			    const struct mhi_device_id *id)
++{
++	struct mhi_sahara_dev *sahara;
++	const char *pipe_name;
++	int ret;
++
++	sahara = kzalloc_obj(*sahara, GFP_KERNEL);
++	if (!sahara)
++		return -ENOMEM;
++
++	sahara->mhi_dev = mhi_dev;
++	mutex_init(&sahara->state_lock);
++	mutex_init(&sahara->read_lock);
++	mutex_init(&sahara->tx_lock);
++	spin_lock_init(&sahara->rx_lock);
++	INIT_LIST_HEAD(&sahara->rx_ready);
++	init_waitqueue_head(&sahara->read_wq);
++	init_waitqueue_head(&sahara->write_wq);
++	INIT_WORK(&sahara->rx_refill, mhi_sahara_refill_work);
++	INIT_DELAYED_WORK(&sahara->event_poll, mhi_sahara_event_poll_work);
++	INIT_DELAYED_WORK(&sahara->sahara_restart, mhi_sahara_restart_work);
++
++	if (!mhi_sahara_is_sdx55m(sahara)) {
++		ret = -ENODEV;
++		goto err_free;
++	}
++
++	pipe_name = mhi_sdx55m_pipe_name(mhi_dev);
++	sahara->is_sahara = !strcmp(mhi_dev->name, "SAHARA");
++	sahara->miscdev.minor = MISC_DYNAMIC_MINOR;
++	sahara->miscdev.name = pipe_name;
++	sahara->miscdev.fops = &mhi_sahara_fops;
++	sahara->miscdev.parent = &mhi_dev->dev;
++	sahara->miscdev.mode = 0600;
++
++	dev_set_drvdata(&mhi_dev->dev, sahara);
++	ret = misc_register(&sahara->miscdev);
++	if (ret)
++		goto err_drvdata;
++
++	if (sahara->is_sahara) {
++		mutex_lock(&mhi_sahara_dump_lock);
++		mhi_sahara_dump_dev = sahara;
++		mutex_unlock(&mhi_sahara_dump_lock);
++	}
++
++	dev_info(&mhi_dev->dev, "registered Android-like %s pipe /dev/%s\n",
++		 mhi_dev->name, pipe_name);
++	return 0;
++
++err_drvdata:
++	dev_set_drvdata(&mhi_dev->dev, NULL);
++err_free:
++	kfree(sahara);
++	return ret;
++}
++
++static void mhi_sahara_remove(struct mhi_device *mhi_dev)
++{
++	struct mhi_sahara_dev *sahara = dev_get_drvdata(&mhi_dev->dev);
++
++	mutex_lock(&mhi_sahara_dump_lock);
++	if (mhi_sahara_dump_dev == sahara)
++		mhi_sahara_dump_dev = NULL;
++	mutex_unlock(&mhi_sahara_dump_lock);
++
++	set_bit(MHI_SAHARA_REMOVING, &sahara->flags);
++	clear_bit(MHI_SAHARA_OPEN, &sahara->flags);
++	clear_bit(MHI_SAHARA_RX_REFILL, &sahara->flags);
++	wake_up_interruptible(&sahara->read_wq);
++	wake_up_interruptible(&sahara->write_wq);
++
++	misc_deregister(&sahara->miscdev);
++	cancel_delayed_work_sync(&sahara->sahara_restart);
++	cancel_delayed_work_sync(&sahara->event_poll);
++	cancel_work_sync(&sahara->rx_refill);
++
++	mutex_lock(&sahara->state_lock);
++	if (test_bit(MHI_SAHARA_PREPARED, &sahara->flags)) {
++		mhi_unprepare_from_transfer(mhi_dev);
++		clear_bit(MHI_SAHARA_PREPARED, &sahara->flags);
++	}
++	mutex_unlock(&sahara->state_lock);
++
++	mhi_sahara_purge_ready(sahara);
++	dev_set_drvdata(&mhi_dev->dev, NULL);
++	kfree(sahara);
++}
++
++static const struct mhi_device_id mhi_sahara_match_table[] = {
++	{ .chan = "SAHARA" },
++	{ .chan = "EFS" },
++	{ .chan = "BL" },
++	{}
++};
++MODULE_DEVICE_TABLE(mhi, mhi_sahara_match_table);
++
++static struct mhi_driver mhi_sahara_driver = {
++	.id_table = mhi_sahara_match_table,
++	.probe = mhi_sahara_probe,
++	.remove = mhi_sahara_remove,
++	.ul_xfer_cb = mhi_sahara_ul_xfer_cb,
++	.dl_xfer_cb = mhi_sahara_dl_xfer_cb,
++	.driver = {
++		.name = "mhi_sahara",
++	},
++};
++module_mhi_driver(mhi_sahara_driver);
++
++MODULE_LICENSE("GPL v2");
++MODULE_DESCRIPTION("MHI SAHARA/EFS pipe driver for SDX55M image loading");
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_rm.c	2026-12-20 13:16:38.062687771 +0800
+@@ -298,6 +298,46 @@
+ 		return -EINVAL;
+ 	}
+ 
++	/*
++	 * Prefer upper layer mixers for non-DSC/non-DSPP displays (e.g. external
++	 * DisplayPort) so they do not steal LM_0/LM_1 (PP_0/PP_1) from DSC
++	 * primary panels across blank/unblank cycles on SM8250.
++	 */
++	if (!topology->num_dsc && !topology->num_dspp &&
++	    ARRAY_SIZE(rm->mixer_blks) >= 4) {
++		for (i = 2; i < ARRAY_SIZE(rm->mixer_blks) &&
++				lm_count < topology->num_lm; i++) {
++			if (!rm->mixer_blks[i])
++				continue;
++
++			lm_count &= ~1;
++			lm_idx[lm_count] = i;
++
++			if (!_dpu_rm_check_lm_and_get_connected_blks(rm, global_state,
++					crtc_id, i, &pp_idx[lm_count],
++					&dspp_idx[lm_count], topology))
++				continue;
++
++			++lm_count;
++
++			if (lm_count < topology->num_lm) {
++				int j = _dpu_rm_get_lm_peer(rm, i);
++
++				if (j < 0 || j < i || !rm->mixer_blks[j])
++					continue;
++
++				if (!_dpu_rm_check_lm_and_get_connected_blks(rm,
++						global_state, crtc_id, j,
++						&pp_idx[lm_count], &dspp_idx[lm_count],
++						topology))
++					continue;
++
++				lm_idx[lm_count] = j;
++				++lm_count;
++			}
++		}
++	}
++
+ 	/* Find a primary mixer */
+ 	for (i = 0; i < ARRAY_SIZE(rm->mixer_blks) &&
+ 			lm_count < reqs->topology.num_lm; i++) {
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c	2026-12-20 13:16:37.962687330 +0800
+@@ -2105,8 +2105,10 @@
+ 	 * mdp clock need to be enabled to receive dsi interrupt
+ 	 */
+ 	pm_runtime_get_sync(&msm_host->pdev->dev);
+-	cfg_hnd->ops->link_clk_set_rate(msm_host);
+-	cfg_hnd->ops->link_clk_enable(msm_host);
++	if (!(msm_host->power_on && msm_host->enabled)) {
++		cfg_hnd->ops->link_clk_set_rate(msm_host);
++		cfg_hnd->ops->link_clk_enable(msm_host);
++	}
+ 
+ 	/* TODO: vote for bus bandwidth */
+ 
+@@ -2137,7 +2139,8 @@
+ 
+ 	/* TODO: unvote for bus bandwidth */
+ 
+-	cfg_hnd->ops->link_clk_disable(msm_host);
++	if (!(msm_host->power_on && msm_host->enabled))
++		cfg_hnd->ops->link_clk_disable(msm_host);
+ 	pm_runtime_put(&msm_host->pdev->dev);
+ }
+ 
+diff --git a/drivers/gpu/drm/msm/msm_gpu.c b/drivers/gpu/drm/msm/msm_gpu.c
+--- a/drivers/gpu/drm/msm/msm_gpu.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/gpu/drm/msm/msm_gpu.c	2026-12-20 13:16:37.975687387 +0800
+@@ -918,13 +918,18 @@
+ 	if (IS_ERR(gpu->ebi1_clk))
+ 		gpu->ebi1_clk = NULL;
+ 
+-	/* Acquire regulators: */
+-	gpu->gpu_reg = devm_regulator_get(&pdev->dev, "vdd");
++	/*
++	 * GPU rails are managed through the RPMh power domains on SM8250 and
++	 * there is no board-specific vdd/vddcx supply; asking for an optional
++	 * regulator keeps the dummy-regulator warning out of dmesg while
++	 * retaining support for boards that do describe them.
++	 */
++	gpu->gpu_reg = devm_regulator_get_optional(&pdev->dev, "vdd");
+ 	DBG("gpu_reg: %p", gpu->gpu_reg);
+ 	if (IS_ERR(gpu->gpu_reg))
+ 		gpu->gpu_reg = NULL;
+ 
+-	gpu->gpu_cx = devm_regulator_get(&pdev->dev, "vddcx");
++	gpu->gpu_cx = devm_regulator_get_optional(&pdev->dev, "vddcx");
+ 	DBG("gpu_cx: %p", gpu->gpu_cx);
+ 	if (IS_ERR(gpu->gpu_cx))
+ 		gpu->gpu_cx = NULL;
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+--- a/drivers/gpu/drm/panel/Kconfig	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/gpu/drm/panel/Kconfig	2026-12-20 13:16:37.933687202 +0800
+@@ -986,6 +986,17 @@
+ 	  480x800 display controller used in panels such as Samsung LMS380KF01.
+ 	  This display is used in the Samsung Galaxy Ace 2 GT-I8160 (Codina).
+ 
++config DRM_PANEL_SAMSUNG_AMB655X
++	tristate "Samsung AMB655X FHD+ cmd mode DSC DSI panel"
++	depends on OF
++	depends on DRM_MIPI_DSI
++	depends on BACKLIGHT_CLASS_DEVICE
++	select DRM_DISPLAY_DSC_HELPER
++	select DRM_DISPLAY_HELPER
++	help
++	  Say Y here if you want to enable support for the Samsung AMB655X
++	  1080x2400 120Hz AMOLED DSI panel found on the OnePlus 9R.
++
+ config DRM_PANEL_XINPENG_XPP055C272
+ 	tristate "Xinpeng XPP055C272 panel driver"
+ 	depends on OF
+diff --git a/drivers/gpu/drm/panel/Makefile b/drivers/gpu/drm/panel/Makefile
+--- a/drivers/gpu/drm/panel/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/gpu/drm/panel/Makefile	2026-12-20 13:16:37.933687202 +0800
+@@ -99,4 +99,5 @@
+ obj-$(CONFIG_DRM_PANEL_VISIONOX_VTDR6130) += panel-visionox-vtdr6130.o
+ obj-$(CONFIG_DRM_PANEL_VISIONOX_R66451) += panel-visionox-r66451.o
+ obj-$(CONFIG_DRM_PANEL_WIDECHIPS_WS2401) += panel-widechips-ws2401.o
++obj-$(CONFIG_DRM_PANEL_SAMSUNG_AMB655X) += panel-samsung-amb655x.o
+ obj-$(CONFIG_DRM_PANEL_XINPENG_XPP055C272) += panel-xinpeng-xpp055c272.o
+diff --git a/drivers/gpu/drm/panel/panel-samsung-amb655x.c b/drivers/gpu/drm/panel/panel-samsung-amb655x.c
+--- a/drivers/gpu/drm/panel/panel-samsung-amb655x.c	1970-01-01 07:30:00.000000000 +0730
++++ b/drivers/gpu/drm/panel/panel-samsung-amb655x.c	2026-12-20 13:16:37.933687202 +0800
+@@ -0,0 +1,490 @@
++// SPDX-License-Identifier: GPL-2.0-only
++// Copyright (c) 2026, The Linux Foundation.
++// Generated with linux-mdss-dsi-panel-driver-generator from vendor device tree:
++//   Copyright (C) 2018-2020 Oplus. All rights reserved.
++
++#include <linux/backlight.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/regulator/consumer.h>
++
++#include <video/mipi_display.h>
++
++#include <drm/display/drm_dsc.h>
++#include <drm/display/drm_dsc_helper.h>
++#include <drm/drm_mipi_dsi.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_panel.h>
++#include <drm/drm_probe_helper.h>
++#include <drm/drm_crtc.h>
++
++struct amb655x {
++	struct drm_panel panel;
++	struct drm_connector *connector;
++	struct mipi_dsi_device *dsi;
++	struct drm_dsc_config dsc;
++	struct regulator_bulk_data *supplies;
++	struct gpio_desc *reset_gpio;
++};
++
++static const struct regulator_bulk_data amb655x_supplies[] = {
++	{ .supply = "vdd" },
++	{ .supply = "vddio" },
++};
++
++static inline struct amb655x *to_amb655x(struct drm_panel *panel)
++{
++	return container_of_const(panel, struct amb655x, panel);
++}
++
++static int amb655x_get_current_mode(struct amb655x *ctx)
++{
++	struct drm_connector *connector = ctx->connector;
++	struct drm_crtc_state *crtc_state;
++	struct drm_display_mode *mode;
++
++	if (!connector || !connector->state)
++		return -ENODEV;
++
++	crtc_state = connector->state->crtc->state;
++	if (!crtc_state)
++		return -ENODEV;
++
++	mode = &crtc_state->mode;
++	if (!mode)
++		return -ENODEV;
++
++	/* Return the current mode's vrefresh value */
++	return drm_mode_vrefresh(mode);
++}
++
++static void amb655x_reset(struct amb655x *ctx)
++{
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(10000, 11000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	usleep_range(1000, 2000);
++	gpiod_set_value_cansleep(ctx->reset_gpio, 0);
++	usleep_range(10000, 11000);
++}
++
++static int amb655x_on(struct amb655x *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	/* DSC Setting */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9e,
++				     0x11, 0x00, 0x00, 0x89, 0x30, 0x80, 0x09,
++				     0x60, 0x04, 0x38, 0x00, 0x1e, 0x02, 0x1c,
++				     0x02, 0x1c, 0x02, 0x00, 0x02, 0x0e, 0x00,
++				     0x20, 0x02, 0xe3, 0x00, 0x07, 0x00, 0x0c,
++				     0x03, 0x50, 0x03, 0x64, 0x18, 0x00, 0x10,
++				     0xf0, 0x03, 0x0c, 0x20, 0x00, 0x06, 0x0b,
++				     0x0b, 0x33, 0x0e, 0x1c, 0x2a, 0x38, 0x46,
++				     0x54, 0x62, 0x69, 0x70, 0x77, 0x79, 0x7b,
++				     0x7d, 0x7e, 0x01, 0x02, 0x01, 0x00, 0x09,
++				     0x40, 0x09, 0xbe, 0x19, 0xfc, 0x19, 0xfa,
++				     0x19, 0xf8, 0x1a, 0x38, 0x1a, 0x78, 0x1a,
++				     0xb6, 0x2a, 0xf6, 0x2b, 0x34, 0x2b, 0x74,
++				     0x3b, 0x74, 0x6b, 0xf4, 0x00, 0x00, 0x00,
++				     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++				     0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9d, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* Sleep Out(11h) */
++	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++	mipi_dsi_usleep_range(&dsi_ctx, 11000, 12000);
++
++	/* VLIN CURRENT LIMIT */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x04);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5,
++				     0x24, 0x9e, 0x9e, 0x00, 0x20);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* OSC Select */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x16);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd1, 0x22);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd6, 0x11);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0xa5, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* TE ON */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_set_tear_on_multi(&dsi_ctx, MIPI_DSI_DCS_TEAR_MODE_VBLANK);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* TSP Setting */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xdf, 0x83, 0x00, 0x10);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe6, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* CASET/PASET Setting */
++	mipi_dsi_dcs_set_column_address_multi(&dsi_ctx, 0, 1080 - 1);
++	mipi_dsi_dcs_set_page_address_multi(&dsi_ctx, 0, 2400 - 1);
++
++	/* FD Setting */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5, 0x8d);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x0a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xd5, 0x05);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* FFC Function */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe4, 0xa6, 0x75, 0xa3);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xe9,
++				     0x11, 0x75, 0xa6, 0x75, 0xa3, 0x4b, 0x17,
++				     0xac, 0x4b, 0x17, 0xac, 0x00, 0x19, 0x19);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xfc, 0xa5, 0xa5);
++
++	/* FFC Function */
++	mipi_dsi_msleep(&dsi_ctx, 61);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x06);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb7, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x05);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb7, 0x13);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x01);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb7, 0x4c);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_CONTROL_DISPLAY,
++				     0x20);
++
++
++	/* 60hz Transition */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	int cur_vrefresh = amb655x_get_current_mode(ctx);
++	if (cur_vrefresh == 120) {
++		/* 120 Hz */
++		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x60, 0x10);
++	} else {
++		/* 60 Hz */
++		mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x60, 0x00);
++	}
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++
++	/* ACL Mode */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0x5a, 0x5a);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_POWER_SAVE, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xf0, 0xa5, 0xa5);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_WRITE_CONTROL_DISPLAY,
++				     0x20);
++
++	return dsi_ctx.accum_err;
++}
++
++static int amb655x_enable(struct drm_panel *panel)
++{
++	struct amb655x *ctx = to_amb655x(panel);
++	struct device *dev = &ctx->dsi->dev;
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	mipi_dsi_msleep(&dsi_ctx, 110);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9f, 0x5a, 0x5a);
++	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_ENTER_NORMAL_MODE);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9f, 0xa5, 0xa5);
++
++	return dsi_ctx.accum_err;
++}
++
++static int amb655x_off(struct amb655x *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9f, 0x5a, 0x5a);
++	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++	mipi_dsi_dcs_set_display_off_multi(&dsi_ctx);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++	/*
++	 * Never send DCS sleep-in (0x10) to the amb655x: it drops the panel's
++	 * DSC and vendor setup and the normal on-command cannot restore them.
++	 * Display off/on (0x28/0x29) is the safe pair, as on the OnePlus 8T's
++	 * amb655x panel.
++	 */
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0x9f, 0xa5, 0xa5);
++	mipi_dsi_msleep(&dsi_ctx, 150);
++
++	return dsi_ctx.accum_err;
++}
++
++static int amb655x_prepare(struct drm_panel *panel)
++{
++	struct amb655x *ctx = to_amb655x(panel);
++	struct device *dev = &ctx->dsi->dev;
++	struct drm_dsc_picture_parameter_set pps;
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(amb655x_supplies), ctx->supplies);
++	if (ret < 0) {
++		dev_err(dev, "Failed to enable regulators: %d\n", ret);
++		return ret;
++	}
++
++	amb655x_reset(ctx);
++	/*
++	 * Give the panel's DSC/regulator block time to settle before the first
++	 * DCS write.  With only the reset tail delay the amb655x intermittently
++	 * times out on `f0 5a 5a` during the first prepare and only succeeds on
++	 * the driver's retry.
++	 */
++	msleep(50);
++
++	ret = amb655x_on(ctx);
++	if (ret < 0) {
++		msleep(30);
++		amb655x_reset(ctx);
++		ret = amb655x_on(ctx);
++	}
++	if (ret < 0) {
++		dev_err(dev, "Failed to initialize panel: %d\n", ret);
++		gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++		regulator_bulk_disable(ARRAY_SIZE(amb655x_supplies), ctx->supplies);
++		return ret;
++	}
++
++	drm_dsc_pps_payload_pack(&pps, &ctx->dsc);
++
++	ret = mipi_dsi_picture_parameter_set(ctx->dsi, &pps);
++	if (ret < 0) {
++		dev_err(panel->dev, "failed to transmit PPS: %d\n", ret);
++		return ret;
++	}
++
++	return 0;
++}
++
++static int amb655x_unprepare(struct drm_panel *panel)
++{
++	struct amb655x *ctx = to_amb655x(panel);
++	struct device *dev = &ctx->dsi->dev;
++	int ret;
++
++	ret = amb655x_off(ctx);
++	if (ret < 0)
++		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
++
++	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
++	regulator_bulk_disable(ARRAY_SIZE(amb655x_supplies), ctx->supplies);
++
++	return 0;
++}
++
++static const struct drm_display_mode amb655x_120_mode = {
++	.clock = (1080 + 52 + 24 + 24) * (2400 + 1208 + 4 + 8) * 120 / 1000,
++	.hdisplay = 1080,
++	.hsync_start = 1080 + 52,
++	.hsync_end = 1080 + 52 + 24,
++	.htotal = 1080 + 52 + 24 + 24,
++	.vdisplay = 2400,
++	.vsync_start = 2400 + 1208,
++	.vsync_end = 2400 + 1208 + 4,
++	.vtotal = 2400 + 1208 + 4 + 8,
++	.width_mm = 70,
++	.height_mm = 151,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static const struct drm_display_mode amb655x_60_mode = {
++	.clock = (1080 + 52 + 24 + 24) * (2400 + 1208 + 4 + 8) * 60 / 1000,
++	.hdisplay = 1080,
++	.hsync_start = 1080 + 52,
++	.hsync_end = 1080 + 52 + 24,
++	.htotal = 1080 + 52 + 24 + 24,
++	.vdisplay = 2400,
++	.vsync_start = 2400 + 1208,
++	.vsync_end = 2400 + 1208 + 4,
++	.vtotal = 2400 + 1208 + 4 + 8,
++	.width_mm = 70,
++	.height_mm = 151,
++	.type = DRM_MODE_TYPE_DRIVER,
++};
++
++static int amb655x_get_modes(struct drm_panel *panel,
++			     struct drm_connector *connector)
++{
++	int count = 0;
++
++	/* Initialize 120Hz first */
++	count += drm_connector_helper_get_modes_fixed(connector, &amb655x_120_mode);
++	count += drm_connector_helper_get_modes_fixed(connector, &amb655x_60_mode);
++
++	return count;
++}
++
++static const struct drm_panel_funcs amb655x_panel_funcs = {
++	.prepare = amb655x_prepare,
++	.enable = amb655x_enable,
++	.unprepare = amb655x_unprepare,
++	.get_modes = amb655x_get_modes,
++};
++
++static int amb655x_bl_update_status(struct backlight_device *bl)
++{
++	struct mipi_dsi_device *dsi = bl_get_data(bl);
++	u16 brightness = backlight_get_brightness(bl);
++	int ret;
++
++	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	ret = mipi_dsi_dcs_set_display_brightness_large(dsi, brightness);
++	if (ret < 0)
++		return ret;
++
++	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	return 0;
++}
++
++static int amb655x_bl_get_brightness(struct backlight_device *bl)
++{
++	struct mipi_dsi_device *dsi = bl_get_data(bl);
++	u16 brightness;
++	int ret;
++
++	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
++
++	ret = mipi_dsi_dcs_get_display_brightness_large(dsi, &brightness);
++	if (ret < 0)
++		return ret;
++
++	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
++
++	return brightness;
++}
++
++static const struct backlight_ops amb655x_bl_ops = {
++	.update_status = amb655x_bl_update_status,
++	.get_brightness = amb655x_bl_get_brightness,
++};
++
++static struct backlight_device *
++amb655x_create_backlight(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	const struct backlight_properties props = {
++		.type = BACKLIGHT_RAW,
++		.brightness = 360,
++		.max_brightness = 1023,
++	};
++
++	return devm_backlight_device_register(dev, dev_name(dev), dev, dsi,
++					      &amb655x_bl_ops, &props);
++}
++
++static int amb655x_probe(struct mipi_dsi_device *dsi)
++{
++	struct device *dev = &dsi->dev;
++	struct amb655x *ctx;
++	int ret;
++
++	ctx = devm_drm_panel_alloc(dev, struct amb655x, panel,
++				   &amb655x_panel_funcs,
++				   DRM_MODE_CONNECTOR_DSI);
++	if (IS_ERR(ctx))
++		return PTR_ERR(ctx);
++
++	ret = devm_regulator_bulk_get_const(dev,
++					    ARRAY_SIZE(amb655x_supplies),
++					    amb655x_supplies,
++					    &ctx->supplies);
++	if (ret < 0)
++		return ret;
++
++	ctx->reset_gpio = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ctx->reset_gpio))
++		return dev_err_probe(dev, PTR_ERR(ctx->reset_gpio),
++				     "Failed to get reset-gpios\n");
++
++	ctx->dsi = dsi;
++	mipi_dsi_set_drvdata(dsi, ctx);
++
++	dsi->lanes = 4;
++	dsi->format = MIPI_DSI_FMT_RGB888;
++	dsi->mode_flags = MIPI_DSI_MODE_VIDEO_BURST |
++			  MIPI_DSI_MODE_NO_EOT_PACKET |
++			  MIPI_DSI_CLOCK_NON_CONTINUOUS | MIPI_DSI_MODE_LPM;
++
++	ctx->panel.prepare_prev_first = true;
++
++	ctx->panel.backlight = amb655x_create_backlight(dsi);
++	if (IS_ERR(ctx->panel.backlight))
++		return dev_err_probe(dev, PTR_ERR(ctx->panel.backlight),
++				     "Failed to create backlight\n");
++
++	drm_panel_add(&ctx->panel);
++
++	/* This panel only supports DSC; unconditionally enable it */
++	dsi->dsc = &ctx->dsc;
++
++	ctx->dsc.dsc_version_major = 1;
++	ctx->dsc.dsc_version_minor = 1;
++
++	/* TODO: Pass slice_per_pkt = 2 */
++	ctx->dsc.slice_height = 30;
++	ctx->dsc.slice_width = 540;
++	/*
++	 * TODO: hdisplay should be read from the selected mode once
++	 * it is passed back to drm_panel (in prepare?)
++	 */
++	WARN_ON(1080 % ctx->dsc.slice_width);
++	ctx->dsc.slice_count = 1080 / ctx->dsc.slice_width;
++	ctx->dsc.bits_per_component = 8;
++	ctx->dsc.bits_per_pixel = 8 << 4; /* 4 fractional bits */
++	ctx->dsc.block_pred_enable = true;
++
++	ret = mipi_dsi_attach(dsi);
++	if (ret < 0) {
++		drm_panel_remove(&ctx->panel);
++		return dev_err_probe(dev, ret, "Failed to attach to DSI host\n");
++	}
++
++	return 0;
++}
++
++static void amb655x_remove(struct mipi_dsi_device *dsi)
++{
++	struct amb655x *ctx = mipi_dsi_get_drvdata(dsi);
++	int ret;
++
++	ret = mipi_dsi_detach(dsi);
++	if (ret < 0)
++		dev_err(&dsi->dev, "Failed to detach from DSI host: %d\n", ret);
++
++	drm_panel_remove(&ctx->panel);
++}
++
++static const struct of_device_id amb655x_of_match[] = {
++	{ .compatible = "samsung,amb655x" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, amb655x_of_match);
++
++static struct mipi_dsi_driver amb655x_driver = {
++	.probe = amb655x_probe,
++	.remove = amb655x_remove,
++	.driver = {
++		.name = "panel-amb655x",
++		.of_match_table = amb655x_of_match,
++	},
++};
++module_mipi_dsi_driver(amb655x_driver);
++
++MODULE_AUTHOR("Robert Oscilowski <drgitx@gmail.com>");
++MODULE_DESCRIPTION("DRM driver for Samsung AMB655x FHD cmd mode DSC DSI panel");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+--- a/drivers/input/touchscreen/Kconfig	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/input/touchscreen/Kconfig	2026-12-20 13:16:37.948687268 +0800
+@@ -1376,6 +1376,13 @@
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called zinitix.
+ 
++config TOUCHSCREEN_SYNAPTICS_S3908
++	tristate "Synaptics S3908 TCM oncell touchscreen"
++	depends on I2C
++	help
++	  Say Y here if you have a Synaptics S3908 TCM oncell touchscreen
++	  (used on OnePlus 9R).
++
+ config TOUCHSCREEN_HIMAX_HX83112B
+ 	tristate "Himax hx83112b touchscreen driver"
+ 	depends on I2C
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+--- a/drivers/input/touchscreen/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/input/touchscreen/Makefile	2026-12-20 13:16:37.948687268 +0800
+@@ -116,4 +116,5 @@
+ obj-$(CONFIG_TOUCHSCREEN_IQS5XX)	+= iqs5xx.o
+ obj-$(CONFIG_TOUCHSCREEN_IQS7211)	+= iqs7211.o
+ obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
++obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_S3908)	+= synaptics_s3908.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
+diff --git a/drivers/input/touchscreen/synaptics_s3908.c b/drivers/input/touchscreen/synaptics_s3908.c
+--- a/drivers/input/touchscreen/synaptics_s3908.c	1970-01-01 07:30:00.000000000 +0730
++++ b/drivers/input/touchscreen/synaptics_s3908.c	2026-12-20 13:16:37.948687268 +0800
+@@ -0,0 +1,567 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ *  Driver for Synaptics TCM Oncell Touchscreens
++ *
++ *  Copyright (c) 2024 Frieder Hannenheim <frieder.hannenheim@proton.me>
++ *  Copyright (c) 2024 Casey Connolly <kcxt@postmarketos.org>
++ */
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/input/touchscreen.h>
++#include <linux/interrupt.h>
++#include <linux/irq.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/pm_runtime.h>
++#include <linux/property.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++
++/*
++ * The TCM oncell interface uses a command byte, which may be followed by additional
++ * data. The packet format is defined in the tcm_cmd struct.
++ *
++ * The following list only defines commands that are used in this driver (and their
++ * counterparts for context). Vendor reference implementations can be found at
++ * https://github.com/LineageOS/android_kernel_oneplus_sm8250/tree/ee0a7ee1939ffd53000e42051caf8f0800defb27/drivers/input/touchscreen/synaptics_tcm
++ */
++
++/*
++ * Request information about the chip. We don't send this command explicitly as
++ * the controller automatically sends this information when starting up.
++ */
++#define TCM_IDENTIFY				0x02
++
++/* Enable/disable reporting touch inputs */
++#define TCM_ENABLE_REPORT			0x05
++#define TCM_DISABLE_REPORT			0x06
++
++/*
++ * After powering on, we send this to exit the bootloader mode and run the main
++ * firmware.
++ */
++#define TCM_RUN_APPLICATION_FIRMWARE		0x14
++
++/*
++ * Reports information about the vendor provided application firmware. This is
++ * also used to determine when the firmware has finished booting.
++ */
++#define TCM_GET_APPLICATION_INFO		0x20
++
++#define MODE_APPLICATION			0x01
++
++#define APP_STATUS_OK				0x00
++#define APP_STATUS_BOOTING			0x01
++#define APP_STATUS_UPDATING			0x02
++
++/* status codes */
++#define REPORT_IDLE				0x00
++#define REPORT_OK				0x01
++#define REPORT_BUSY				0x02
++#define REPORT_CONTINUED_READ			0x03
++#define REPORT_RECEIVE_BUFFER_OVERFLOW		0x0c
++#define REPORT_PREVIOUS_COMMAND_PENDING		0x0d
++#define REPORT_NOT_IMPLEMENTED			0x0e
++#define REPORT_ERROR				0x0f
++
++/* report types */
++#define REPORT_IDENTIFY				0x10
++#define REPORT_TOUCH				0x11
++#define REPORT_DELTA				0x12
++#define REPORT_RAW				0x13
++#define REPORT_DEBUG				0x14
++#define REPORT_LOG				0x1d
++#define REPORT_TOUCH_HOLD			0x20
++#define REPORT_INVALID				0xff
++
++struct tcm_message_header {
++	u8 marker;
++	u8 code;
++	__le16 length;
++} __packed;
++
++struct tcm_cmd {
++	u8 cmd;
++	__le16 length;
++	u8 data[];
++};
++
++struct tcm_identification {
++	struct tcm_message_header header;
++	u8 version;
++	u8 mode;
++	char part_number[16];
++	u8 build_id[4];
++	u8 max_write_size[2];
++} __packed;
++
++struct tcm_app_info {
++	struct tcm_message_header header;
++	u8 version[2];
++	__le16 status;
++	u8 static_config_size[2];
++	u8 dynamic_config_size[2];
++	u8 app_config_start_write_block[2];
++	u8 app_config_size[2];
++	u8 max_touch_report_config_size[2];
++	u8 max_touch_report_payload_size[2];
++	char customer_config_id[16];
++	__le16 max_x;
++	__le16 max_y;
++	u8 max_objects[2];
++	u8 num_of_buttons[2];
++	u8 num_of_image_rows[2];
++	u8 num_of_image_cols[2];
++	u8 has_hybrid_data[2];
++} __packed;
++
++struct tcm_data {
++	struct i2c_client *client;
++	struct regmap *regmap;
++	struct input_dev *input;
++	struct gpio_desc *reset_gpio;
++	struct completion response;
++	struct touchscreen_properties props;
++	struct regulator_bulk_data supplies[2];
++
++	/* annoying state */
++	u16 buf_size;
++	char buf[256];
++};
++
++static int tcm_send_cmd(struct tcm_data *tcm, struct tcm_cmd *cmd)
++{
++	struct i2c_client *client = tcm->client;
++	struct i2c_msg msg;
++	int ret;
++
++	dev_dbg(&client->dev, "sending command %#x\n", cmd->cmd);
++
++	msg.addr = client->addr;
++	msg.flags = 0;
++	msg.len = 1 + cmd->length;
++	msg.buf = (u8 *)cmd;
++
++	ret = i2c_transfer(client->adapter, &msg, 1);
++	if (ret == 1)
++		return 0;
++	else if (ret < 0)
++		return ret;
++	else
++		return -EIO;
++}
++
++static int tcm_send_cmd_noargs(struct tcm_data *tcm, u8 cmd)
++{
++	struct tcm_cmd c = {
++		.cmd = cmd,
++		.length = 0,
++	};
++
++	return tcm_send_cmd(tcm, &c);
++}
++
++static int tcm_recv_report(struct tcm_data *tcm,
++			   void *buf, size_t length)
++{
++	struct i2c_client *client = tcm->client;
++	struct i2c_msg msg;
++	int ret;
++
++	msg.addr = client->addr;
++	msg.flags = I2C_M_RD;
++	msg.len = length;
++	msg.buf = buf;
++
++	ret = i2c_transfer(client->adapter, &msg, 1);
++	if (ret == 1)
++		return 0;
++	else if (ret < 0)
++		return ret;
++	else
++		return -EIO;
++}
++
++static int tcm_read_message(struct tcm_data *tcm, u8 cmd, void *buf, size_t length)
++{
++	int ret;
++
++	reinit_completion(&tcm->response);
++	ret = tcm_send_cmd_noargs(tcm, cmd);
++	if (ret)
++		return ret;
++
++	ret = wait_for_completion_timeout(&tcm->response, msecs_to_jiffies(1000));
++	if (ret == 0)
++		return -ETIMEDOUT;
++
++	if (buf) {
++		if (length > tcm->buf_size) {
++			dev_warn(&tcm->client->dev, "expected %zu bytes, got %u\n",
++				 length, tcm->buf_size);
++		}
++		length = min(tcm->buf_size, length);
++		memcpy(buf, tcm->buf, length);
++	}
++
++	return 0;
++}
++
++static void tcm_power_off(void *data)
++{
++	struct tcm_data *tcm = data;
++
++	disable_irq(tcm->client->irq);
++	regulator_bulk_disable(ARRAY_SIZE(tcm->supplies), tcm->supplies);
++}
++
++static int tcm_input_open(struct input_dev *dev)
++{
++	struct tcm_data *tcm = input_get_drvdata(dev);
++
++	return i2c_smbus_write_byte(tcm->client, TCM_ENABLE_REPORT);
++}
++
++static void tcm_input_close(struct input_dev *dev)
++{
++	struct tcm_data *tcm = input_get_drvdata(dev);
++	int ret;
++
++	ret = i2c_smbus_write_byte(tcm->client, TCM_DISABLE_REPORT);
++	if (ret)
++		dev_err(&tcm->client->dev, "failed to turn off sensing\n");
++}
++
++/*
++ * The default report config looks like this:
++ *
++ * a5 01 80 00 11 08 1e 08 0f 01 04 01 06 04 07 04
++ * 08 0c 09 0c 0a 08 0b 08 0c 08 0d 10 0e 10 03 00
++ * 00 00
++ *
++ * a5 01 80 00 - HEADER + length
++ *
++ * 11 08 - TOUCH_FRAME_RATE (8 bits)
++ * 30 08 - UNKNOWN (8 bits)
++ * 0f 01 - TOUCH_0D_BUTTONS_STATE (1 bit)
++ * 04 01 - TOUCH_PAD_TO_NEXT_BYTE (7 bits - padding)
++ * 06 04 - TOUCH_OBJECT_N_INDEX (4 bits)
++ * 07 04 - TOUCH_OBJECT_N_CLASSIFICATION (4 bits)
++ * 08 0c - TOUCH_OBJECT_N_X_POSITION (12 bits)
++ * 09 0c - TOUCH_OBJECT_N_Y_POSITION (12 bits)
++ * 0a 08 - TOUCH_OBJECT_N_Z (8 bits)
++ * 0b 08 - TOUCH_OBJECT_N_X_WIDTH (8 bits)
++ * 0c 08 - TOUCH_OBJECT_N_Y_WIDTH (8 bits)
++ * 0d 10 - TOUCH_OBJECT_N_TX_POSITION_TIXELS (16 bits) ??
++ * 0e 10 - TOUCH_OBJECT_N_RX_POSITION_TIXELS (16 bits) ??
++ * 03 00 - TOUCH_FOREACH_END (0 bits)
++ * 00 00 - TOUCH_END (0 bits)
++ *
++ * Since we only support this report config, we just hardcode the format below.
++ * To support additional report configs, we would need to parse the config and
++ * use it to parse the reports dynamically.
++ */
++
++struct tcm_report_point {
++	u8 unknown;
++	u8 buttons;
++	__le32 point; /* idx : 4, class : 4, x : 12, y : 12 */
++	// u8 idx : 4;
++	// u8 classification : 4;
++	// u16 x : 12;
++	// u16 y : 12;
++	u8 z;
++	u8 width_x;
++	u8 width_y;
++	u8 tx;
++	u8 rx;
++} __packed;
++
++static int tcm_handle_touch_report(struct tcm_data *tcm, const char *buf, size_t len)
++{
++	const struct tcm_report_point *point;
++	/* If the input device hasn't registered yet then we can't do anything */
++	if (!tcm->input)
++		return 0;
++
++	buf += sizeof(struct tcm_message_header);
++	len -= sizeof(struct tcm_message_header);
++
++	dev_dbg(&tcm->client->dev, "touch report len %zu\n", len);
++	if ((len - 3) % sizeof(*point))
++		dev_err(&tcm->client->dev, "invalid touch report length\n");
++
++	buf++; /* Skip the FPS report */
++
++	/* We don't need to report releases because we have INPUT_MT_DROP_UNUSED */
++	for (int i = 0; i < (len - 1) / sizeof(*point); i++) {
++		u8 major_width, minor_width;
++		u16 idx, x, y;
++		u32 _point;
++
++		point = (struct tcm_report_point *)buf;
++		_point = le32_to_cpu(point->point);
++
++		minor_width = point->width_x;
++		major_width = point->width_y;
++
++		if (minor_width > major_width)
++			swap(major_width, minor_width);
++
++		idx = _point & 0xf;
++		x = (_point >> 8) & 0xfff;
++		y = (_point >> 20) & 0xfff;
++
++		dev_dbg(&tcm->client->dev, "touch report: idx %u x %u y %u\n",
++			idx, x, y);
++
++		input_mt_slot(tcm->input, idx);
++		input_mt_report_slot_state(tcm->input, MT_TOOL_FINGER, true);
++
++		touchscreen_report_pos(tcm->input, &tcm->props, x, y, true);
++
++		input_report_abs(tcm->input, ABS_MT_TOUCH_MAJOR, major_width);
++		input_report_abs(tcm->input, ABS_MT_TOUCH_MINOR, minor_width);
++		input_report_abs(tcm->input, ABS_MT_PRESSURE, point->z);
++
++		buf += sizeof(*point);
++	}
++
++	input_mt_sync_frame(tcm->input);
++	input_sync(tcm->input);
++
++	return 0;
++}
++
++static irqreturn_t tcm_report_irq(int irq, void *data)
++{
++	struct tcm_data *tcm = data;
++	struct tcm_message_header *header;
++	char buf[256];
++	u16 len;
++	int ret;
++
++	header = (struct tcm_message_header *)buf;
++	ret = tcm_recv_report(tcm, buf, sizeof(buf));
++	if (ret) {
++		dev_err(&tcm->client->dev, "failed to read report: %d\n", ret);
++		return IRQ_HANDLED;
++	}
++
++	switch (header->code) {
++	case REPORT_OK:
++	case REPORT_IDENTIFY:
++	case REPORT_TOUCH:
++	case REPORT_DELTA:
++	case REPORT_RAW:
++	case REPORT_DEBUG:
++	case REPORT_TOUCH_HOLD:
++		break;
++	default:
++		dev_dbg(&tcm->client->dev, "Ignoring report %#x\n", header->code);
++		return IRQ_HANDLED;
++	}
++
++	len = le32_to_cpu(header->length);
++
++	dev_dbg(&tcm->client->dev, "report %#x len %u\n", header->code, len);
++	print_hex_dump_bytes("report: ", DUMP_PREFIX_OFFSET, buf,
++			     min(sizeof(buf), len + sizeof(*header)));
++
++	if (len > sizeof(buf) - sizeof(*header)) {
++		dev_err(&tcm->client->dev, "report too long\n");
++		return IRQ_HANDLED;
++	}
++
++	/* Check if this is a read response or an indication. For indications
++	 * (user touched the screen) we just parse the report directly.
++	 */
++	if (completion_done(&tcm->response) && header->code == REPORT_TOUCH) {
++		tcm_handle_touch_report(tcm, buf, len + sizeof(*header));
++		return IRQ_HANDLED;
++	}
++
++	tcm->buf_size = len + sizeof(*header);
++	memcpy(tcm->buf, buf, len + sizeof(*header));
++	complete(&tcm->response);
++
++	return IRQ_HANDLED;
++}
++
++static int tcm_hw_init(struct tcm_data *tcm, u16 *max_x, u16 *max_y)
++{
++	int ret;
++	struct tcm_identification id = { 0 };
++	struct tcm_app_info app_info = { 0 };
++	u16 status;
++
++	/*
++	 * Tell the firmware to start up. After starting it sends an IDENTIFY report, which
++	 * we treat like a response to this message even though it's technically a new report.
++	 */
++	ret = tcm_read_message(tcm, TCM_RUN_APPLICATION_FIRMWARE, &id, sizeof(id));
++	if (ret) {
++		dev_err(&tcm->client->dev, "failed to identify device: %d\n", ret);
++		return ret;
++	}
++
++	dev_dbg(&tcm->client->dev, "Synaptics TCM %s v%d mode %d\n",
++		id.part_number, id.version, id.mode);
++	if (id.mode != MODE_APPLICATION) {
++		/* We don't support firmware updates or anything else */
++		dev_err(&tcm->client->dev, "Device is not in application mode\n");
++		return -ENODEV;
++	}
++
++	do {
++		msleep(20);
++		ret = tcm_read_message(tcm, TCM_GET_APPLICATION_INFO, &app_info, sizeof(app_info));
++		if (ret) {
++			dev_err(&tcm->client->dev, "failed to get application info: %d\n", ret);
++			return ret;
++		}
++		status = le16_to_cpu(app_info.status);
++	} while (status == APP_STATUS_BOOTING || status == APP_STATUS_UPDATING);
++
++	dev_dbg(&tcm->client->dev, "Application firmware v%d.%d (customer '%s') status %d\n",
++		 app_info.version[0], app_info.version[1], app_info.customer_config_id,
++		 status);
++
++	*max_x = le16_to_cpu(app_info.max_x);
++	*max_y = le16_to_cpu(app_info.max_y);
++
++	return 0;
++}
++
++static int tcm_power_on(struct tcm_data *tcm)
++{
++	int ret;
++
++	ret = regulator_bulk_enable(ARRAY_SIZE(tcm->supplies),
++				    tcm->supplies);
++	if (ret)
++		return ret;
++
++	gpiod_set_value_cansleep(tcm->reset_gpio, 1);
++	usleep_range(10000, 11000);
++	gpiod_set_value_cansleep(tcm->reset_gpio, 0);
++	usleep_range(80000, 81000);
++
++	return 0;
++}
++
++static int tcm_probe(struct i2c_client *client)
++{
++	struct tcm_data *tcm;
++	u16 max_x, max_y;
++	int ret;
++
++	if (!i2c_check_functionality(client->adapter, I2C_FUNC_I2C |
++						I2C_FUNC_SMBUS_BYTE_DATA |
++						I2C_FUNC_SMBUS_I2C_BLOCK))
++		return -ENODEV;
++
++	tcm = devm_kzalloc(&client->dev, sizeof(struct tcm_data), GFP_KERNEL);
++	if (!tcm)
++		return -ENOMEM;
++
++	i2c_set_clientdata(client, tcm);
++	tcm->client = client;
++
++	init_completion(&tcm->response);
++
++	tcm->supplies[0].supply = "vdd";
++	tcm->supplies[1].supply = "vcc";
++	ret = devm_regulator_bulk_get(&client->dev, ARRAY_SIZE(tcm->supplies),
++				      tcm->supplies);
++	if (ret)
++		return ret;
++
++	tcm->reset_gpio = devm_gpiod_get(&client->dev, "reset", GPIOD_OUT_LOW);
++
++	ret = devm_add_action_or_reset(&client->dev, tcm_power_off,
++				       tcm);
++	if (ret)
++		return ret;
++
++	ret = tcm_power_on(tcm);
++	if (ret)
++		return ret;
++
++	ret = devm_request_threaded_irq(&client->dev, client->irq, NULL,
++					tcm_report_irq,
++					IRQF_ONESHOT,
++					"synaptics_tcm_report", tcm);
++	if (ret < 0)
++		return ret;
++
++	ret = tcm_hw_init(tcm, &max_x, &max_y);
++	if (ret) {
++		dev_err(&client->dev, "failed to initialize hardware\n");
++		return ret;
++	}
++
++	tcm->input = devm_input_allocate_device(&client->dev);
++	if (!tcm->input)
++		return -ENOMEM;
++
++	tcm->input->name = "Synaptics TCM Oncell Touchscreen";
++	tcm->input->id.bustype = BUS_I2C;
++	tcm->input->open = tcm_input_open;
++	tcm->input->close = tcm_input_close;
++
++	input_set_abs_params(tcm->input, ABS_MT_POSITION_X, 0, max_x, 0, 0);
++	input_set_abs_params(tcm->input, ABS_MT_POSITION_Y, 0, max_y, 0, 0);
++	input_set_abs_params(tcm->input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
++	input_set_abs_params(tcm->input, ABS_MT_TOUCH_MINOR, 0, 255, 0, 0);
++	input_set_abs_params(tcm->input, ABS_MT_PRESSURE, 0, 255, 0, 0);
++
++	touchscreen_parse_properties(tcm->input, true, &tcm->props);
++
++	ret = input_mt_init_slots(tcm->input, 10, INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
++	if (ret)
++		return ret;
++
++	input_set_drvdata(tcm->input, tcm);
++
++	ret = input_register_device(tcm->input);
++	if (ret)
++		return ret;
++
++	return 0;
++}
++
++static const struct of_device_id syna_driver_ids[] = {
++	{
++		.compatible = "syna,s3908",
++	},
++	{}
++};
++MODULE_DEVICE_TABLE(of, syna_driver_ids);
++
++static const struct i2c_device_id syna_i2c_ids[] = {
++	{ "synaptics-tcm", 0 },
++	{ }
++};
++
++MODULE_DEVICE_TABLE(i2c, syna_i2c_ids);
++
++static struct i2c_driver syna_i2c_driver = {
++	.probe		= tcm_probe,
++	.id_table	= syna_i2c_ids,
++	.driver		= {
++	.name		= "synaptics-tcm",
++	.of_match_table	= syna_driver_ids,
++	},
++};
++
++module_i2c_driver(syna_i2c_driver);
++
++MODULE_LICENSE("GPL");
++MODULE_AUTHOR("Frieder Hannenheim <frieder.hannenheim@proton.me>");
++MODULE_AUTHOR("Caleb Connolly <caleb@postmarketos.org>");
++MODULE_DESCRIPTION("A driver for Synaptics TCM Oncell Touchpanels");
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+--- a/drivers/power/supply/Kconfig	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/power/supply/Kconfig	2026-12-20 13:16:38.075687828 +0800
+@@ -1008,6 +1008,13 @@
+ 	  adds support for the SMB2 switch mode battery charger found
+ 	  in PMI8998 and related PMICs.
+ 
++config CHARGER_MPS_MP2650
++	tristate "MPS MP2650 2S charge limit & battery bypass driver"
++	depends on I2C
++	help
++	  Say Y here to enable charge limit thresholds and NVDC battery bypass
++	  (inhibit-charge via REG08 CHG_EN) support on MPS MP2650 2S chargers.
++
+ config FUEL_GAUGE_MM8013
+ 	tristate "Mitsumi MM8013 fuel gauge driver"
+ 	depends on I2C
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+--- a/drivers/power/supply/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/power/supply/Makefile	2026-12-20 13:16:38.075687828 +0800
+@@ -116,4 +116,5 @@
+ obj-$(CONFIG_CHARGER_SURFACE)	+= surface_charger.o
+ obj-$(CONFIG_BATTERY_UG3105)	+= ug3105_battery.o
+ obj-$(CONFIG_CHARGER_QCOM_SMB2)	+= qcom_smbx.o
++obj-$(CONFIG_CHARGER_MPS_MP2650)	+= mps_mp2650_charger.o
+ obj-$(CONFIG_FUEL_GAUGE_MM8013)	+= mm8013.o
+diff --git a/drivers/power/supply/mps_mp2650_charger.c b/drivers/power/supply/mps_mp2650_charger.c
+--- a/drivers/power/supply/mps_mp2650_charger.c	1970-01-01 07:30:00.000000000 +0730
++++ b/drivers/power/supply/mps_mp2650_charger.c	2026-12-20 13:16:38.075687828 +0800
+@@ -0,0 +1,420 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Monolithic Power Systems MP2650 2S Buck-Boost Charge Limit & Bypass Driver
++ *
++ * Used on OnePlus 9R (lemonades) / 8T (kebab) on I2C5 @ 0x5c for 2-cell (8.7V)
++ * battery charging with NVDC power path management.
++ *
++ * Exposes standard Linux power_supply properties:
++ *   - charge_behaviour: auto | inhibit-charge
++ *   - charge_control_start_threshold (20..95, default 75)
++ *   - charge_control_end_threshold   (40..100, default 80; 100 = disabled)
++ *
++ * Clearing REG08 BIT(4) (CHG_EN) disables battery charging while keeping the
++ * NVDC buck-boost converter supplying VSYS directly from USB-PD (true hardware
++ * battery bypass / idle mode, ~0 mA battery current).
++ */
++
++#include <linux/i2c.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/workqueue.h>
++
++#define MP2650_REG_CTRL0		0x08
++#define MP2650_CHG_EN_BIT		BIT(4)
++
++#define MP2650_REG_CTRL1		0x09
++#define MP2650_WTD_TIMER_MASK		GENMASK(5, 4)
++
++#define MP2650_REG_STATUS		0x13
++#define MP2650_VIN_PG_BIT		BIT(1)	/* 1 = VIN power good, 0 = no VIN */
++#define MP2650_CHG_STAT_MASK		GENMASK(3, 2)
++#define MP2650_CHG_STAT_NOT_CHARGING	0
++#define MP2650_CHG_STAT_PRE_CHARGE	BIT(2)
++#define MP2650_CHG_STAT_FAST_CHARGE	BIT(3)
++#define MP2650_CHG_STAT_TERMINATED	(BIT(3) | BIT(2))
++
++#define POLL_INTERVAL_MS		15000
++#define DEFAULT_START_THRESHOLD		75
++#define DEFAULT_END_THRESHOLD		80
++
++struct mp2650_charger {
++	struct i2c_client *client;
++	struct power_supply *psy;
++	struct delayed_work poll_work;
++	struct mutex lock;
++
++	enum power_supply_charge_behaviour behaviour;
++	int start_threshold;
++	int end_threshold;
++	bool limit_inhibited;
++};
++
++static int mp2650_update_bits(struct i2c_client *client, u8 reg, u8 mask, u8 val)
++{
++	int cur;
++	u8 next;
++
++	cur = i2c_smbus_read_byte_data(client, reg);
++	if (cur < 0)
++		return cur;
++
++	next = ((u8)cur & ~mask) | (val & mask);
++	if (next == (u8)cur)
++		return 0;
++
++	return i2c_smbus_write_byte_data(client, reg, next);
++}
++
++static int mp2650_read_battery_capacity(void)
++{
++	struct power_supply *bat;
++	union power_supply_propval val;
++	int ret;
++
++	bat = power_supply_get_by_name("bq27541-0");
++	if (!bat)
++		return -ENODEV;
++
++	ret = power_supply_get_property(bat, POWER_SUPPLY_PROP_CAPACITY, &val);
++	power_supply_put(bat);
++	if (ret < 0)
++		return ret;
++
++	return val.intval;
++}
++
++static int mp2650_evaluate_locked(struct mp2650_charger *chg, bool *changed)
++{
++	int cap, reg08, verify, ret;
++	bool want_enable = true;
++	bool cur_hw_en;
++
++	if (changed)
++		*changed = false;
++
++	if (chg->behaviour == POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE) {
++		want_enable = false;
++	} else if (chg->end_threshold >= 100) {
++		chg->limit_inhibited = false;
++		want_enable = true;
++	} else {
++		cap = mp2650_read_battery_capacity();
++		if (cap >= 0) {
++			if (cap >= chg->end_threshold)
++				chg->limit_inhibited = true;
++			else if (cap <= chg->start_threshold)
++				chg->limit_inhibited = false;
++		}
++		want_enable = !chg->limit_inhibited;
++	}
++
++	reg08 = i2c_smbus_read_byte_data(chg->client, MP2650_REG_CTRL0);
++	if (reg08 < 0)
++		return reg08;
++
++	cur_hw_en = !!(reg08 & MP2650_CHG_EN_BIT);
++	if (want_enable != cur_hw_en) {
++		ret = mp2650_update_bits(chg->client, MP2650_REG_CTRL0,
++					 MP2650_CHG_EN_BIT,
++					 want_enable ? MP2650_CHG_EN_BIT : 0);
++		if (ret < 0) {
++			dev_err(&chg->client->dev,
++				"failed to set CHG_EN=%d: %d\n",
++				want_enable, ret);
++			return ret;
++		}
++		verify = i2c_smbus_read_byte_data(chg->client, MP2650_REG_CTRL0);
++		if (verify < 0)
++			return verify;
++		if (!!(verify & MP2650_CHG_EN_BIT) != want_enable) {
++			dev_err(&chg->client->dev,
++				"REG08 readback mismatch (got 0x%02x, want CHG_EN=%d)\n",
++				verify, want_enable);
++			return -EIO;
++		}
++		if (changed)
++			*changed = true;
++	}
++	return 0;
++}
++
++static void mp2650_poll_work(struct work_struct *work)
++{
++	struct mp2650_charger *chg =
++		container_of(work, struct mp2650_charger, poll_work.work);
++	bool changed = false;
++	int ret;
++
++	mutex_lock(&chg->lock);
++	/* Keep watchdog disabled in case adapter replug reset MP2650 */
++	ret = mp2650_update_bits(chg->client, MP2650_REG_CTRL1,
++				 MP2650_WTD_TIMER_MASK, 0);
++	if (ret < 0)
++		dev_warn_ratelimited(&chg->client->dev,
++				     "failed to disable watchdog: %d\n", ret);
++	mp2650_evaluate_locked(chg, &changed);
++	mutex_unlock(&chg->lock);
++
++	if (changed)
++		power_supply_changed(chg->psy);
++
++	schedule_delayed_work(&chg->poll_work, msecs_to_jiffies(POLL_INTERVAL_MS));
++}
++
++static int mp2650_get_property(struct power_supply *psy,
++			       enum power_supply_property psp,
++			       union power_supply_propval *val)
++{
++	struct mp2650_charger *chg = power_supply_get_drvdata(psy);
++	int regval, ret = 0;
++
++	mutex_lock(&chg->lock);
++	switch (psp) {
++	case POWER_SUPPLY_PROP_STATUS:
++		regval = i2c_smbus_read_byte_data(chg->client, MP2650_REG_CTRL0);
++		if (regval < 0) {
++			ret = regval;
++			break;
++		}
++		if (!(regval & MP2650_CHG_EN_BIT)) {
++			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
++			break;
++		}
++		regval = i2c_smbus_read_byte_data(chg->client, MP2650_REG_STATUS);
++		if (regval < 0) {
++			ret = regval;
++			break;
++		}
++		switch (regval & MP2650_CHG_STAT_MASK) {
++		case MP2650_CHG_STAT_PRE_CHARGE:
++		case MP2650_CHG_STAT_FAST_CHARGE:
++			val->intval = POWER_SUPPLY_STATUS_CHARGING;
++			break;
++		case MP2650_CHG_STAT_TERMINATED:
++			val->intval = POWER_SUPPLY_STATUS_FULL;
++			break;
++		default:
++			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
++			break;
++		}
++		break;
++	case POWER_SUPPLY_PROP_ONLINE:
++		regval = i2c_smbus_read_byte_data(chg->client, MP2650_REG_STATUS);
++		if (regval < 0) {
++			ret = regval;
++			break;
++		}
++		val->intval = !!(regval & MP2650_VIN_PG_BIT);
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
++		val->intval = chg->behaviour;
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++		val->intval = chg->start_threshold;
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		val->intval = chg->end_threshold;
++		break;
++	default:
++		ret = -EINVAL;
++		break;
++	}
++	mutex_unlock(&chg->lock);
++
++	return ret;
++}
++
++static int mp2650_set_property(struct power_supply *psy,
++			       enum power_supply_property psp,
++			       const union power_supply_propval *val)
++{
++	struct mp2650_charger *chg = power_supply_get_drvdata(psy);
++	int ret = 0;
++
++	mutex_lock(&chg->lock);
++	switch (psp) {
++	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
++		if (val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
++		    val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE) {
++			ret = -EINVAL;
++			break;
++		}
++		chg->behaviour = val->intval;
++		ret = mp2650_evaluate_locked(chg, NULL);
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++		if (val->intval < 20 || val->intval > 95) {
++			ret = -EINVAL;
++			break;
++		}
++		chg->start_threshold = val->intval;
++		if (chg->start_threshold >= chg->end_threshold && chg->end_threshold < 100)
++			chg->end_threshold = min(100, chg->start_threshold + 5);
++		ret = mp2650_evaluate_locked(chg, NULL);
++		break;
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		if (val->intval < 40 || val->intval > 100) {
++			ret = -EINVAL;
++			break;
++		}
++		chg->end_threshold = val->intval;
++		if (chg->start_threshold >= chg->end_threshold)
++			chg->start_threshold = max(20, chg->end_threshold - 5);
++		ret = mp2650_evaluate_locked(chg, NULL);
++		break;
++	default:
++		ret = -EINVAL;
++		break;
++	}
++	mutex_unlock(&chg->lock);
++
++	if (ret == 0)
++		power_supply_changed(chg->psy);
++	return ret;
++}
++
++static int mp2650_property_is_writeable(struct power_supply *psy,
++					enum power_supply_property psp)
++{
++	switch (psp) {
++	case POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR:
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
++	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
++		return 1;
++	default:
++		return 0;
++	}
++}
++
++static enum power_supply_property mp2650_props[] = {
++	POWER_SUPPLY_PROP_STATUS,
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
++	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
++	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
++};
++
++static const struct power_supply_desc mp2650_psy_desc = {
++	.name = "mp2650-charger",
++	.type = POWER_SUPPLY_TYPE_MAINS,
++	.properties = mp2650_props,
++	.num_properties = ARRAY_SIZE(mp2650_props),
++	.get_property = mp2650_get_property,
++	.set_property = mp2650_set_property,
++	.property_is_writeable = mp2650_property_is_writeable,
++	.charge_behaviours = BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO) |
++			     BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE),
++};
++
++static ssize_t hw_charge_enabled_show(struct device *dev,
++				      struct device_attribute *attr, char *buf)
++{
++	struct power_supply *psy = dev_get_drvdata(dev);
++	struct mp2650_charger *chg = power_supply_get_drvdata(psy);
++	int reg08;
++
++	mutex_lock(&chg->lock);
++	reg08 = i2c_smbus_read_byte_data(chg->client, MP2650_REG_CTRL0);
++	mutex_unlock(&chg->lock);
++	if (reg08 < 0)
++		return reg08;
++
++	return sysfs_emit(buf, "%d\n", !!(reg08 & MP2650_CHG_EN_BIT));
++}
++static DEVICE_ATTR_RO(hw_charge_enabled);
++
++static struct attribute *mp2650_attrs[] = {
++	&dev_attr_hw_charge_enabled.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(mp2650);
++
++static int mp2650_charger_probe(struct i2c_client *client)
++{
++	struct power_supply_config psy_cfg = {};
++	struct mp2650_charger *chg;
++	int reg08, reg13, ret;
++
++	reg08 = i2c_smbus_read_byte_data(client, MP2650_REG_CTRL0);
++	if (reg08 < 0)
++		return dev_err_probe(&client->dev, reg08,
++				     "failed to read MP2650 REG08\n");
++
++	reg13 = i2c_smbus_read_byte_data(client, MP2650_REG_STATUS);
++	if (reg13 < 0)
++		return dev_err_probe(&client->dev, reg13,
++				     "failed to read MP2650 REG13\n");
++
++	chg = devm_kzalloc(&client->dev, sizeof(*chg), GFP_KERNEL);
++	if (!chg)
++		return -ENOMEM;
++
++	chg->client = client;
++	chg->behaviour = POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO;
++	chg->start_threshold = DEFAULT_START_THRESHOLD;
++	chg->end_threshold = DEFAULT_END_THRESHOLD;
++	mutex_init(&chg->lock);
++	INIT_DELAYED_WORK(&chg->poll_work, mp2650_poll_work);
++
++	/* Disable I2C watchdog so CHG_EN=0 persists indefinitely */
++	ret = mp2650_update_bits(client, MP2650_REG_CTRL1,
++				 MP2650_WTD_TIMER_MASK, 0);
++	if (ret < 0)
++		dev_warn(&client->dev,
++			 "failed to disable watchdog: %d\n", ret);
++
++	psy_cfg.drv_data = chg;
++	psy_cfg.fwnode = dev_fwnode(&client->dev);
++	psy_cfg.attr_grp = mp2650_groups;
++
++	chg->psy = devm_power_supply_register(&client->dev, &mp2650_psy_desc,
++					      &psy_cfg);
++	if (IS_ERR(chg->psy))
++		return dev_err_probe(&client->dev, PTR_ERR(chg->psy),
++				     "failed to register mp2650 power_supply\n");
++
++	i2c_set_clientdata(client, chg);
++	schedule_delayed_work(&chg->poll_work, msecs_to_jiffies(2000));
++
++	dev_info(&client->dev,
++		 "MPS MP2650 charge limit ready (REG08=0x%02x REG13=0x%02x, default %d%%-%d%%)\n",
++		 reg08, reg13, chg->start_threshold, chg->end_threshold);
++	return 0;
++}
++
++static void mp2650_charger_remove(struct i2c_client *client)
++{
++	struct mp2650_charger *chg = i2c_get_clientdata(client);
++
++	cancel_delayed_work_sync(&chg->poll_work);
++}
++
++static const struct of_device_id mp2650_of_match[] = {
++	{ .compatible = "mps,mp2650-charger" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, mp2650_of_match);
++
++static const struct i2c_device_id mp2650_id[] = {
++	{ "mp2650-charger" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, mp2650_id);
++
++static struct i2c_driver mp2650_charger_driver = {
++	.driver = {
++		.name = "mps-mp2650-charger",
++		.of_match_table = mp2650_of_match,
++	},
++	.probe = mp2650_charger_probe,
++	.remove = mp2650_charger_remove,
++	.id_table = mp2650_id,
++};
++module_i2c_driver(mp2650_charger_driver);
++
++MODULE_DESCRIPTION("MPS MP2650 2S Charge Limit & Battery Bypass Driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_pdphy.c b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_pdphy.c
+--- a/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_pdphy.c	2026-12-19 20:46:09.000000000 +0800
++++ b/drivers/usb/typec/tcpm/qcom/qcom_pmic_typec_pdphy.c	2026-12-20 13:16:38.019687581 +0800
+@@ -380,7 +380,8 @@
+ 
+ 	switch (irq_data->virq) {
+ 	case PMIC_PDPHY_SIG_TX_IRQ:
+-		dev_err(dev, "isr: tx_sig\n");
++		/* Notification that a PD message left the PHY; no action. */
++		dev_dbg(dev, "isr: tx_sig\n");
+ 		break;
+ 	case PMIC_PDPHY_SIG_RX_IRQ:
+ 		schedule_work(&pmic_typec_pdphy->reset_work);
+diff --git a/include/linux/mhi.h b/include/linux/mhi.h
+--- a/include/linux/mhi.h	2026-12-19 20:46:09.000000000 +0800
++++ b/include/linux/mhi.h	2026-12-20 13:16:38.091687899 +0800
+@@ -418,6 +418,8 @@
+ 	spinlock_t transition_lock;
+ 	spinlock_t wlock;
+ 	struct mhi_link_info mhi_link_info;
++	/* SDX55M bandwidth-scaling: capability-programmed answer doorbell */
++	void __iomem *bw_scale_db;
+ 	struct work_struct st_worker;
+ 	struct workqueue_struct *hiprio_wq;
+ 	wait_queue_head_t state_event;
+@@ -819,6 +821,82 @@
+ bool mhi_queue_is_full(struct mhi_device *mhi_dev, enum dma_data_direction dir);
+ 
+ /**
++ * mhi_sdx55m_drain_events - Poll SDX55M SBL event rings
++ * @mhi_dev: Device associated with the channels
++ *
++ * Temporary SDX55M bring-up helper for SBL channels where the device does not
++ * raise normal MHI event MSIs.
++ */
++void mhi_sdx55m_drain_events(struct mhi_device *mhi_dev);
++
++/**
++ * mhi_sdx55m_resync_sahara_doorbells - Resync cached SAHARA channel doorbells
++ * @mhi_dev: Device associated with the channels
++ *
++ * Temporary SDX55M bring-up helper for SBL SAHARA channel restarts where the
++ * host cached doorbell value can lag behind the freshly initialized context.
++ */
++void mhi_sdx55m_resync_sahara_doorbells(struct mhi_device *mhi_dev);
++
++/**
++ * mhi_sdx55m_dump_sahara_state - Dump SAHARA channel/event ring state to dmesg
++ * @mhi_dev: Device associated with the SAHARA channels
++ *
++ * Temporary SDX55M bring-up diagnostic helper.  Emits dev_info blocks per
++ * SAHARA channel (UL/DL) and per related event ring containing local and
++ * device-side rp/wp, cached doorbell, completion status, etc.  Called from
++ * the mhi_wwan_ctrl sysfs trigger when investigating SBL/SAHARA stalls.
++ */
++void mhi_sdx55m_dump_sahara_state(struct mhi_device *mhi_dev);
++
++/**
++ * mhi_sdx55m_kick_sahara_doorbells - Re-ring SAHARA channel doorbells in place
++ * @mhi_dev: Device associated with the SAHARA channels
++ *
++ * Temporary SDX55M bring-up helper.  Re-writes both UL and DL SAHARA channel
++ * doorbells with the current local wp value and re-syncs ctxt_wp, without
++ * tearing down or re-preparing the channels.  Intended as a less destructive
++ * alternative to the full channel restart cadence in mhi_wwan_ctrl when the
++ * modem stops emitting DL packets but the channels are still RUNNING.
++ */
++void mhi_sdx55m_kick_sahara_doorbells(struct mhi_device *mhi_dev);
++
++/**
++ * mhi_sdx55m_reset_sahara - Send RESET+START CMDs for SAHARA channels in place
++ * @mhi_dev: Device associated with the SAHARA channels
++ *
++ * Temporary SDX55M bring-up helper.  Queues RESET_CHAN then START_CHAN MHI
++ * commands for both UL and DL SAHARA channels via the primary cmd ring,
++ * without freeing or reallocating channel TRE/buf rings or modifying local
++ * mhi_chan state.  The caller is responsible for tolerating the racy
++ * inconsistency between local ENABLED state and the device-side reset
++ * transitions; the SDX55M SAHARA workarounds in mhi_update_channel_state
++ * accept "RUNNING but missing completion" as success.
++ *
++ * Return: 0 on success, negative errno otherwise.
++ */
++int mhi_sdx55m_reset_sahara(struct mhi_device *mhi_dev);
++
++/**
++ * mhi_sdx55m_restart_sahara_preserve - Ring-preserving SAHARA restart
++ * @mhi_dev: Device associated with the SAHARA channels
++ *
++ * Temporary SDX55M bring-up helper.  Goes through the serialized RESET +
++ * START handshake of mhi_update_channel_state for both SAHARA channels
++ * (which carries the existing "missing completion but device RUNNING"
++ * workaround) without freeing/reallocating tre_ring or draining buf_ring.
++ * Between RESET and START, chan_ctxt is re-primed in place:
++ * chcfg=ENABLED, rp=current local tre_ring->rp DMA position, wp=current
++ * local tre_ring->wp DMA position.  This preserves the host's ring window
++ * across wrapped full rings instead of aliasing wp==rbase with an empty
++ * device-side view.  After START, the channel doorbell is re-rung with the
++ * current wp.
++ *
++ * Return: 0 on success, negative errno otherwise.
++ */
++int mhi_sdx55m_restart_sahara_preserve(struct mhi_device *mhi_dev);
++
++/**
+  * mhi_get_channel_doorbell_offset - Get the channel doorbell offset
+  * @mhi_cntrl: MHI controller
+  * @chdb_offset: Read channel doorbell offset
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+--- a/sound/soc/codecs/Kconfig	2026-12-19 20:46:09.000000000 +0800
++++ b/sound/soc/codecs/Kconfig	2026-12-20 13:16:38.033687643 +0800
+@@ -262,6 +262,7 @@
+ 	imply SND_SOC_TAS5720
+ 	imply SND_SOC_TAS6424
+ 	imply SND_SOC_TDA7419
++	imply SND_SOC_TFA987X
+ 	imply SND_SOC_TFA9879
+ 	imply SND_SOC_TFA989X
+ 	imply SND_SOC_TLV320ADC3XXX
+@@ -1992,6 +1993,11 @@
+ 	depends on I2C
+ 	select REGMAP_I2C
+ 
++config SND_SOC_TFA987X
++	tristate "NXP Semiconductors TFA9872/TFA9873/TFA9874 amplifier"
++	depends on I2C
++	select REGMAP_I2C
++
+ config SND_SOC_TFA9879
+ 	tristate "NXP Semiconductors TFA9879 amplifier"
+ 	depends on I2C
+diff --git a/sound/soc/codecs/lpass-rx-macro.c b/sound/soc/codecs/lpass-rx-macro.c
+--- a/sound/soc/codecs/lpass-rx-macro.c	2026-12-19 20:46:09.000000000 +0800
++++ b/sound/soc/codecs/lpass-rx-macro.c	2026-12-20 13:16:38.004687515 +0800
+@@ -8,6 +8,7 @@
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/clk.h>
++#include <linux/sort.h>
+ #include <sound/soc.h>
+ #include <sound/pcm.h>
+ #include <sound/pcm_params.h>
+@@ -1666,6 +1667,36 @@
+ 	return rx_is_rw_register(dev, reg);
+ }
+ 
++static int lpass_macro_cmp_reg_default(const void *a, const void *b)
++{
++	const struct reg_default *ra = a, *rb = b;
++
++	return cmp_int(ra->reg, rb->reg);
++}
++
++/*
++ * The per-version tables are appended to the common table in probe(), which
++ * leaves the combined array unsorted; regmap bsearches it, so order it here.
++ */
++static void lpass_macro_sort_reg_defaults(struct reg_default *defaults,
++					  unsigned int count)
++{
++	sort(defaults, count, sizeof(*defaults), lpass_macro_cmp_reg_default,
++	     NULL);
++}
++
++/*
++ * A flat cache only marks registers that carry a default as valid.  Fill the
++ * remaining registers with zero explicitly so the cache is fully populated and
++ * regmap does not fall back to its "zero-initialized flat cache" warning.
++ */
++static int lpass_macro_reg_default_cb(struct device *dev, unsigned int reg,
++				      unsigned int *def)
++{
++	*def = 0;
++	return 0;
++}
++
+ static const struct regmap_config rx_regmap_config = {
+ 	.name = "rx_macro",
+ 	.reg_bits = 16,
+@@ -3852,8 +3883,11 @@
+ 	if (!reg_config)
+ 		return -ENOMEM;
+ 
++	lpass_macro_sort_reg_defaults(reg_defaults, def_count);
++
+ 	reg_config->reg_defaults = reg_defaults;
+ 	reg_config->num_reg_defaults = def_count;
++	reg_config->reg_default_cb = lpass_macro_reg_default_cb;
+ 
+ 	rx->regmap = devm_regmap_init_mmio(dev, base, reg_config);
+ 	if (IS_ERR(rx->regmap))
+diff --git a/sound/soc/codecs/lpass-wsa-macro.c b/sound/soc/codecs/lpass-wsa-macro.c
+--- a/sound/soc/codecs/lpass-wsa-macro.c	2026-12-19 20:46:09.000000000 +0800
++++ b/sound/soc/codecs/lpass-wsa-macro.c	2026-12-20 13:16:38.005687519 +0800
+@@ -14,6 +14,7 @@
+ #include <sound/soc-dapm.h>
+ #include <linux/pm_runtime.h>
+ #include <linux/of_platform.h>
++#include <linux/sort.h>
+ #include <sound/tlv.h>
+ 
+ #include "lpass-macro-common.h"
+@@ -1103,6 +1104,36 @@
+ 	return wsa_is_volatile_register_v2_1(dev, reg);
+ }
+ 
++static int lpass_macro_cmp_reg_default(const void *a, const void *b)
++{
++	const struct reg_default *ra = a, *rb = b;
++
++	return cmp_int(ra->reg, rb->reg);
++}
++
++/*
++ * The per-version tables are appended to the common table in probe(), which
++ * leaves the combined array unsorted; regmap bsearches it, so order it here.
++ */
++static void lpass_macro_sort_reg_defaults(struct reg_default *defaults,
++					  unsigned int count)
++{
++	sort(defaults, count, sizeof(*defaults), lpass_macro_cmp_reg_default,
++	     NULL);
++}
++
++/*
++ * A flat cache only marks registers that carry a default as valid.  Fill the
++ * remaining registers with zero explicitly so the cache is fully populated and
++ * regmap does not fall back to its "zero-initialized flat cache" warning.
++ */
++static int lpass_macro_reg_default_cb(struct device *dev, unsigned int reg,
++				      unsigned int *def)
++{
++	*def = 0;
++	return 0;
++}
++
+ static const struct regmap_config wsa_regmap_config = {
+ 	.name = "wsa_macro",
+ 	.reg_bits = 16,
+@@ -2869,8 +2900,11 @@
+ 	if (!reg_config)
+ 		return -ENOMEM;
+ 
++	lpass_macro_sort_reg_defaults(reg_defaults, def_count);
++
+ 	reg_config->reg_defaults = reg_defaults;
+ 	reg_config->num_reg_defaults = def_count;
++	reg_config->reg_default_cb = lpass_macro_reg_default_cb;
+ 
+ 	wsa->regmap = devm_regmap_init_mmio(dev, base, reg_config);
+ 	if (IS_ERR(wsa->regmap))
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+--- a/sound/soc/codecs/Makefile	2026-12-19 20:46:09.000000000 +0800
++++ b/sound/soc/codecs/Makefile	2026-12-20 13:16:49.481738149 +0800
+@@ -298,6 +298,7 @@
+ snd-soc-tas2781-comlib-y := tas2781-comlib.o
+ snd-soc-tas2781-fmwlib-y := tas2781-fmwlib.o
+ snd-soc-tas2781-i2c-y := tas2781-i2c.o
++snd-soc-tfa987x-y := tfa987x.o
+ snd-soc-tfa9879-y := tfa9879.o
+ snd-soc-tfa989x-y := tfa989x.o
+ snd-soc-tlv320adc3xxx-y := tlv320adc3xxx.o
+@@ -703,6 +704,7 @@
+ obj-$(CONFIG_SND_SOC_TAS6424)	+= snd-soc-tas6424.o
+ obj-$(CONFIG_SND_SOC_TDA7419)	+= snd-soc-tda7419.o
+ obj-$(CONFIG_SND_SOC_TAS2770) += snd-soc-tas2770.o
++obj-$(CONFIG_SND_SOC_TFA987X)	+= snd-soc-tfa987x.o
+ obj-$(CONFIG_SND_SOC_TFA9879)	+= snd-soc-tfa9879.o
+ obj-$(CONFIG_SND_SOC_TFA989X)	+= snd-soc-tfa989x.o
+ obj-$(CONFIG_SND_SOC_TLV320ADC3XXX)	+= snd-soc-tlv320adc3xxx.o
+diff --git a/sound/soc/codecs/tfa987x.c b/sound/soc/codecs/tfa987x.c
+--- a/sound/soc/codecs/tfa987x.c	1970-01-01 07:30:00.000000000 +0730
++++ b/sound/soc/codecs/tfa987x.c	2026-12-20 13:16:38.034687647 +0800
+@@ -0,0 +1,323 @@
++/* SPDX-License-Identifier: GPL-2.0-only
++ *
++ * Based on tfa9895.c
++ * Register definitions taken from tfa98xx kernel driver:
++ * Copyright (C) 2014-2020 NXP Semiconductors, All Rights Reserved.
++ */
++
++#include <linux/bitfield.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/regmap.h>
++#include <sound/soc.h>
++
++#define TFA987X_SYS_CTRL0		0x00
++#define TFA987X_SYS_CTRL0_PWDN_MSK	BIT(0)
++#define TFA987X_SYS_CTRL0_I2CR_MSK	BIT(1)
++#define TFA987X_SYS_CTRL0_AMPE_MSK	BIT(3)
++#define TFA987X_SYS_CTRL0_DCDC_MSK	BIT(4)
++
++#define TFA987X_SYS_CTRL1		0x01
++#define TFA987X_SYS_CTRL1_MANSCONF_MSK	BIT(2)
++#define TFA987X_SYS_CTRL1_MANSAOOSC_MSK	BIT(4)
++
++#define TFA987X_SYS_CTRL2		0x02
++#define TFA987X_SYS_CTRL2_AUDFS_MSK	GENMASK(3, 0)
++#define TFA987X_SYS_CTRL2_FRACTDEL_MSK	GENMASK(10, 5)
++
++#define TFA987X_REV			0x03
++#define TFA987X_CLK_GATING_CTRL		0x05
++
++#define TFA987X_TDM_CFG0		0x20
++#define TFA987X_TDM_CFG0_FSBCLKS_MSK	GENMASK(15, 12)
++#define TFA987X_TDM_CFG1		0x21
++#define TFA987X_TDM_CFG1_NSLOTS_MSK	GENMASK(3,  0)
++#define TFA987X_TDM_CFG1_SLOTBITS_MSK	GENMASK(8,  4)
++#define TFA987X_TDM_CFG2		0x22
++#define TFA987X_TDM_CFG2_SWIDTH_MSK	GENMASK(6,  2)
++#define TFA987X_TDM_CFG3		0x23
++#define TFA987X_TDM_CFG3_SPKE_MSK	BIT(0)
++#define TFA987X_TDM_CFG3_DCE_MSK	BIT(1)
++#define TFA987X_TDM_CFG3_CSE_MSK	BIT(3)
++#define TFA987X_TDM_CFG3_VSE_MSK	BIT(4)
++#define TFA987X_TDM_CFG6		0x26
++#define TFA987X_TDM_CFG6_SPKS_MSK	GENMASK(3,  0)
++#define TFA987X_TDM_CFG6_DCS_MSK	GENMASK(7, 4)
++#define TFA987X_TDM_CFG6_CSS_MSK	GENMASK(15, 12)
++#define TFA987X_TDM_CFG7		0x27
++#define TFA987X_TDM_CFG7_VSS_MSK	GENMASK(3,  0)
++
++#define TFA987X_AUDIO_CTRL		0x51
++#define TFA987X_AUDIO_CTRL_BSSS_MSK	BIT(0)
++#define TFA9872_AUDIO_CTRL_INTSMUTE_MSK	BIT(1)
++#define TFA987X_AUDIO_CTRL_HPFBYP_MSK	BIT(5)
++#define TFA987X_AUDIO_CTRL_DPSA_MSK     BIT(7)
++
++#define TFA987X_AMP_CFG			0x52
++#define TFA987X_AMP_CFG_CLIPCTRL_MSK	GENMASK(4, 2)
++#define TFA987X_AMP_CFG_GAIN_MSK	GENMASK(12, 5)
++#define TFA987X_AMP_CFG_SLOPEE_MSK	BIT(13)
++#define TFA987X_AMP_CFG_SLOPESET_MSK	BIT(14)
++
++#define TFA987X_KEY1_PWM_CFG		0x58
++#define TFA987X_TDM_CFG8		0x61
++#define TFA987X_TDM_CFG8_DCG_MSK	GENMASK(5, 2)
++#define TFA987X_TDM_CFG8_SPKG_MSK	GENMASK(9, 6)
++
++#define TFA987X_LOW_NOISE_GAIN1		0x62
++#define TFA987X_LOW_NOISE_GAIN2		0x63
++#define TFA987X_MODE1_DET1		0x64
++#define TFA987X_MODE1_DET1_LPM1MODE_MSK	GENMASK(15, 14)
++#define TFA987X_MODE1_DETECTOR2		0x65
++#define TFA987X_TDM_SRC			0x68
++#define TFA987X_CURSENSE_COMP		0x6f
++#define TFA987X_DCDC_CTRL0		0x70
++#define TFA9872_DCDC_CTRL0_DCVOS_MSK	GENMASK(2,  0)
++#define TFA987X_DCDC_CTRL0_MCC_MSK	GENMASK(6,  3)
++#define TFA987X_DCDC_CTRL0_DCIE_MSK	BIT(9)
++#define TFA987X_DCDC_CTRL1		0x71
++#define TFA987X_DCDC_CTRL4		0x74
++#define TFA9872_DCDC_CTRL4_DCVOF_MSK	GENMASK(2,  0)
++#define TFA987X_DCDC_CTRL4_DCTRIP_MSK	GENMASK(8,  4)
++#define TFA987X_DCDC_CTRL5		0x75
++#define TFA987X_DCDC_CTRL5_DCTRIP2_MSK	GENMASK(7,  3)
++#define TFA987X_DCDC_CTRL6		0x76
++#define TFA9874_DCDC_CTRL6_DCVOF_MSK	GENMASK(8,  3)
++#define TFA9874_DCDC_CTRL6_DCVOS_MSK	GENMASK(14,  9)
++
++static int tfa987x_digital_mute(struct snd_soc_dai *codec_dai, int mute, int stream)
++{
++	struct snd_soc_component *component = codec_dai->component;
++	int val = mute ? 0 : TFA987X_SYS_CTRL0_AMPE_MSK;
++
++	if (stream != SNDRV_PCM_STREAM_PLAYBACK)
++		return 0;
++
++	snd_soc_component_update_bits(component, TFA987X_SYS_CTRL0,
++						 TFA987X_SYS_CTRL0_AMPE_MSK, val);
++
++	return 0;
++}
++
++static const struct snd_soc_dapm_widget tfa987x_dapm_widgets[] = {
++	SND_SOC_DAPM_OUTPUT("Speaker"),
++	SND_SOC_DAPM_OUT_DRV_E("PWUP", TFA987X_SYS_CTRL0, 0, 1, NULL, 0, NULL, 0),
++};
++
++static const struct snd_soc_dapm_route tfa987x_dapm_routes[] = {
++	{"PWUP", NULL, "HiFi Playback"},
++	{"Speaker", NULL, "PWUP"},
++};
++
++static const struct snd_soc_component_driver tfa987x_component = {
++	.dapm_widgets		= tfa987x_dapm_widgets,
++	.num_dapm_widgets	= ARRAY_SIZE(tfa987x_dapm_widgets),
++	.dapm_routes		= tfa987x_dapm_routes,
++	.num_dapm_routes	= ARRAY_SIZE(tfa987x_dapm_routes),
++	.idle_bias_on		= 1,
++	.use_pmdown_time	= 1,
++	.endianness		= 1,
++};
++
++static const struct snd_soc_dai_ops tfa987x_dai_ops = {
++	.mute_stream = tfa987x_digital_mute,
++};
++
++static struct snd_soc_dai_driver tfa987x_dai = {
++	.name = "tfa987x-hifi",
++	.playback = {
++		.stream_name	= "HiFi Playback",
++		.formats	= SNDRV_PCM_FMTBIT_S16_LE,
++		.rates		= SNDRV_PCM_RATE_48000,
++		.rate_min	= 48000,
++		.rate_max	= 48000,
++		.channels_min	= 1,
++		.channels_max	= 2,
++	},
++	.ops = &tfa987x_dai_ops,
++};
++
++static const struct regmap_config tfa987x_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 16,
++	.max_register = 0xff,
++};
++
++static bool tfa987x_setup_dcdc(struct device *dev, struct regmap *rmap, u16 rev)
++{
++	u32 mcc = 0, dcvof = 0, dcvos = 0, dctrip = 0, dctrip2 = 0;
++	int i;
++	u32 *dest[] = { &mcc, &dcvof, &dcvos, &dctrip, &dctrip2 };
++	const char *props[] = { "max-coil-current",
++	      "first-boost-voltage", "second-boost-voltage",
++	      "first-boost-trip-lvl", "second-boost-trip-lvl" };
++
++	for (i = 0; i < ARRAY_SIZE(props); i++) {
++		int ret;
++		ret = of_property_read_u32(dev->of_node, props[i], dest[i]);
++		if (ret < 0 && ret != -EINVAL)
++			return false;
++	}
++
++	if (!FIELD_FIT(TFA987X_DCDC_CTRL0_MCC_MSK, mcc) ||
++	    !FIELD_FIT(TFA987X_DCDC_CTRL4_DCTRIP_MSK, dctrip) ||
++	    !FIELD_FIT(TFA987X_DCDC_CTRL5_DCTRIP2_MSK, dctrip2))
++		return false;
++
++	switch (rev & 0xff) {
++	case 0x72:
++		if (!FIELD_FIT(TFA9872_DCDC_CTRL4_DCVOF_MSK, dcvof) ||
++		    !FIELD_FIT(TFA9872_DCDC_CTRL0_DCVOS_MSK, dcvos))
++			return false;
++
++		if (dcvof)
++			regmap_update_bits(rmap, TFA987X_DCDC_CTRL4,
++					TFA9872_DCDC_CTRL4_DCVOF_MSK,
++					FIELD_PREP(TFA9872_DCDC_CTRL4_DCVOF_MSK, dcvof));
++		if (dcvos)
++			regmap_update_bits(rmap, TFA987X_DCDC_CTRL0,
++					TFA9872_DCDC_CTRL0_DCVOS_MSK,
++					FIELD_PREP(TFA9872_DCDC_CTRL0_DCVOS_MSK, dcvos));
++		break;
++	case 0x73:
++	case 0x74:
++		if (!FIELD_FIT(TFA9874_DCDC_CTRL6_DCVOF_MSK, dcvof) ||
++		    !FIELD_FIT(TFA9874_DCDC_CTRL6_DCVOS_MSK, dcvos))
++			return false;
++
++		if (dcvof)
++			regmap_update_bits(rmap, TFA987X_DCDC_CTRL6,
++					TFA9874_DCDC_CTRL6_DCVOF_MSK,
++					FIELD_PREP(TFA9874_DCDC_CTRL6_DCVOF_MSK, dcvof));
++
++		if (dcvos)
++			regmap_update_bits(rmap, TFA987X_DCDC_CTRL6,
++					TFA9874_DCDC_CTRL6_DCVOS_MSK,
++					FIELD_PREP(TFA9874_DCDC_CTRL6_DCVOS_MSK, dcvos));
++		break;
++	default:
++		return false;
++	}
++
++	if (dctrip)
++		regmap_update_bits(rmap, TFA987X_DCDC_CTRL4,
++					 TFA987X_DCDC_CTRL4_DCTRIP_MSK,
++					 FIELD_PREP(TFA987X_DCDC_CTRL4_DCTRIP_MSK, dctrip));
++	if (dctrip2)
++		regmap_update_bits(rmap, TFA987X_DCDC_CTRL5,
++					 TFA987X_DCDC_CTRL5_DCTRIP2_MSK,
++					 FIELD_PREP(TFA987X_DCDC_CTRL5_DCTRIP2_MSK, dctrip2));
++	if (mcc)
++		regmap_update_bits(rmap, TFA987X_DCDC_CTRL0,
++					 TFA987X_DCDC_CTRL0_MCC_MSK |
++					 TFA987X_DCDC_CTRL0_DCIE_MSK,
++					 FIELD_PREP(TFA987X_DCDC_CTRL0_MCC_MSK, mcc) |
++					 TFA987X_DCDC_CTRL0_DCIE_MSK);
++	return true;
++}
++
++static int tfa987x_i2c_probe(struct i2c_client *i2c)
++{
++	struct device *dev = &i2c->dev;
++	struct regmap *rmap;
++	unsigned int rev;
++	u32 channel_index = 0;
++	int ret;
++
++	rmap = devm_regmap_init_i2c(i2c, &tfa987x_regmap_config);
++	if (IS_ERR(rmap))
++		return PTR_ERR(rmap);
++
++	ret = regmap_read(rmap, TFA987X_REV, &rev);
++	if (ret < 0) {
++		dev_err(dev, "Failed to read revision register: %d\n", ret);
++		return ret;
++	}
++
++	switch (rev) {
++		case 0x0b73:
++		case 0x1b72:
++		case 0x2b72:
++		case 0x3b72:
++		case 0x0c74:
++			dev_info(dev, "Chip revision: 0x%04x\n", rev);
++			break;
++		default:
++			dev_err(dev, "Unsupported chip revision: 0x%04x\n", rev);
++			return -ENODEV;
++	}
++
++	of_property_read_u32(dev->of_node, "sound-channel", &channel_index);
++
++	/* Perform soft reset */
++	regmap_write(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_I2CR_MSK);
++
++	/* Setup DC-DC Converter if we have configuration */
++	regmap_update_bits(rmap, TFA987X_SYS_CTRL0, TFA987X_SYS_CTRL0_DCDC_MSK,
++			   FIELD_PREP(TFA987X_SYS_CTRL0_DCDC_MSK,
++				   (u16) tfa987x_setup_dcdc(dev, rmap, rev)));
++
++	/* Disable DPSA */
++	regmap_update_bits(rmap, TFA987X_AUDIO_CTRL,
++				 TFA987X_AUDIO_CTRL_DPSA_MSK, 0);
++
++	/* Setup TDM 16 bit 1 slot config */
++	regmap_update_bits(rmap, TFA987X_TDM_CFG0,
++				 TFA987X_TDM_CFG0_FSBCLKS_MSK,
++				 FIELD_PREP(TFA987X_TDM_CFG0_FSBCLKS_MSK, 0));
++	regmap_update_bits(rmap, TFA987X_TDM_CFG1,
++				 TFA987X_TDM_CFG1_NSLOTS_MSK |
++				 TFA987X_TDM_CFG1_SLOTBITS_MSK,
++				 FIELD_PREP(TFA987X_TDM_CFG1_NSLOTS_MSK, 1) |
++				 FIELD_PREP(TFA987X_TDM_CFG1_SLOTBITS_MSK, 15));
++	regmap_update_bits(rmap, TFA987X_TDM_CFG2,
++				 TFA987X_TDM_CFG2_SWIDTH_MSK,
++				 FIELD_PREP(TFA987X_TDM_CFG2_SWIDTH_MSK, 15));
++
++	/* No current/voltage sense over TDM */
++	regmap_update_bits(rmap, TFA987X_TDM_CFG3,
++				 TFA987X_TDM_CFG3_SPKE_MSK |
++				 TFA987X_TDM_CFG3_DCE_MSK |
++				 TFA987X_TDM_CFG3_CSE_MSK |
++				 TFA987X_TDM_CFG3_VSE_MSK,
++				 TFA987X_TDM_CFG3_SPKE_MSK);
++	regmap_update_bits(rmap, TFA987X_TDM_CFG6,
++				 TFA987X_TDM_CFG6_SPKS_MSK,
++				 FIELD_PREP(TFA987X_TDM_CFG6_SPKS_MSK, channel_index));
++
++	if ((rev & 0xff) == 0x72)
++		regmap_update_bits(rmap, TFA987X_MODE1_DET1,
++				 TFA987X_MODE1_DET1_LPM1MODE_MSK,
++				 FIELD_PREP(TFA987X_MODE1_DET1_LPM1MODE_MSK, 1));
++
++	/* Turn on this thing */
++	regmap_update_bits(rmap, TFA987X_SYS_CTRL0,
++				 TFA987X_SYS_CTRL0_PWDN_MSK, 0);
++
++	regmap_update_bits(rmap, TFA987X_SYS_CTRL1,
++				 TFA987X_SYS_CTRL1_MANSCONF_MSK,
++				 TFA987X_SYS_CTRL1_MANSCONF_MSK);
++
++	return devm_snd_soc_register_component(dev, &tfa987x_component,
++						    &tfa987x_dai, 1);
++}
++
++static const struct of_device_id tfa987x_of_match[] = {
++	{ .compatible = "nxp,tfa9872" },
++	{ .compatible = "nxp,tfa9873" },
++	{ .compatible = "nxp,tfa9874" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, tfa987x_of_match);
++
++static struct i2c_driver tfa987x_i2c_driver = {
++	.driver = {
++		.name = "tfa987x",
++		.of_match_table = tfa987x_of_match,
++	},
++	.probe = tfa987x_i2c_probe,
++};
++module_i2c_driver(tfa987x_i2c_driver);
++
++MODULE_DESCRIPTION("ASoC NXP Semiconductors TFA9872/TFA9873/TFA9874 driver");
++MODULE_LICENSE("GPL v2");
+diff --git a/sound/soc/qcom/qdsp6/q6afe.c b/sound/soc/qcom/qdsp6/q6afe.c
+--- a/sound/soc/qcom/qdsp6/q6afe.c	2026-12-19 20:46:09.000000000 +0800
++++ b/sound/soc/qcom/qdsp6/q6afe.c	2026-12-20 13:16:37.990687453 +0800
+@@ -902,6 +902,12 @@
+ 				wake_up(&afe->wait);
+ 			}
+ 			break;
++		case AFE_CMD_REMOTE_LPASS_CORE_HW_DEVOTE_REQUEST:
++			/*
++			 * The ADSP acknowledges the devote it issued itself;
++			 * there is no host-side waiter for this response.
++			 */
++			break;
+ 		default:
+ 			dev_err(afe->dev, "Unknown cmd 0x%x\n",	res->opcode);
+ 			break;
